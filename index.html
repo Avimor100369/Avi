@@ -1364,8 +1364,8 @@ const PNL = () => [
 
 const CL = () => [
   { title: 'מיקום', fields: [f('loc', 'choice', 'גוב או עמוד', { o: ['גוב', 'עמוד', 'אחר'] }), f('locNum', 'num', () => 'מספר ' + S.loc, { alpha: true, ph: 'ספרות, אנגלית ומקף', show: () => S.loc === 'גוב' || S.loc === 'עמוד' }), f('locO', 'text', 'פירוט מיקום (אחר)', { show: () => S.loc === 'אחר' })] },
-  { title: 'סוג קלוז׳ר', fields: [f('ct', 'choice', 'סוג קלוז׳ר', { o: ['קטן', 'בינוני', 'גדול', 'פתיחה סגירה'] }), f('ctFor', 'text', 'פתיחה סגירה עבור', { show: () => S.ct === 'פתיחה סגירה' }), f('win', 'choice', 'התקנת חלון', { o: ['כן', 'לא'], show: () => isUni() && (S.wk === 'לקוח עסקי' || S.wk === 'ציר הזנה') && ['קטן', 'בינוני', 'גדול'].includes(S.ct) })] },
-  { title: 'היתוכים וכבלים', fields: [f('fus', 'num', 'כמות היתוכים בקלוז׳ר'), f('nc', 'count', 'כמות הכנסת כבלים'), f('cables', 'rows', 'כבל', { n: 'nc', cols: [f('t', 'choice', 'סוג כבל', { o: CB }), { ...f('n', 'num', 'מספר כבל'), get dash() { return S.co === 'HOT'; }, get ph() { return this.dash ? 'ניתן להזין גם מקף (-)' : ''; } }] })] },
+  { title: 'סוג קלוז׳ר', fields: [f('ct', 'choice', 'סוג קלוז׳ר', { o: [...CT_INST, 'פתיחה סגירה'] }), f('ctFor', 'text', 'פתיחה סגירה עבור', { show: () => S.ct === 'פתיחה סגירה' }), f('win', 'choice', 'התקנת חלון', { o: ['כן', 'לא'], show: () => isUni() && (S.wk === 'לקוח עסקי' || S.wk === 'ציר הזנה') && CT_INST.includes(S.ct) })] },
+  { title: 'היתוכים וכבלים', fields: [f('fus', 'num', 'כמות היתוכים בקלוז׳ר'), f('nc', 'count', 'כמות הכנסת כבלים'), f('cables', 'rows', 'כבל', { n: 'nc', cols: [f('t', 'choice', 'סוג כבל', { o: CB }), { ...f('n', 'num', 'מספר כבל'), get dash() { return S.co === 'HOT'; }, get alpha() { return S.co === 'HOT' && S.wk === 'ציר הזנה'; }, get ph() { return this.alpha ? 'אנגלית, ספרות ומקף' : this.dash ? 'ניתן להזין גם מקף (-)' : ''; } }] })] },
   { title: 'תמונות', fields: PH(isUni() && S.wk === 'ציר הזנה' ? [...CL_PH, 'צילום מדבקת מספר UNIGAEA'] : CL_PH) },
   NOTES
 ];
@@ -1439,6 +1439,7 @@ const normalizeS = () => {
   if (S.wk === 'הפעלות') S.wk = WK_ACT;                        // שינוי שם: "הפעלות" ← "הפעלה בלבד"
   const lockedCn = (getSess() || {}).contractor;
   if (lockedCn) S.contractor = lockedCn;                       // שם הקבלן נקבע לפי המשתמש המחובר
+  if (CT_LEGACY[S.ct]) S.ct = CT_LEGACY[S.ct];
   if (S.ct === 'פתיחה סגירה') delete S.win;                    // בפתיחה סגירה אין התקנת חלון
   if (S.wk === 'תחזוקה' && S.sub === 'העתקות') S.ks = 'קלוז׳ר';   // העתקות = קלוז׳ר בלבד
   if (S.acts && S.acts.includes('החלפת פיקטל')) S.acts = S.acts.map(x => x === 'החלפת פיקטל' ? 'החלפת Pigtail' : x);
@@ -1456,6 +1457,8 @@ const normalizeS = () => {
   }
 };
 
+const CT_INST = ['התקנת קלוז׳ר קטן', 'התקנת קלוז׳ר בינוני', 'התקנת קלוז׳ר גדול'];
+const CT_LEGACY = { 'קטן': CT_INST[0], 'בינוני': CT_INST[1], 'גדול': CT_INST[2] };   // ערכים ישנים משמורות/טיוטות
 const dashOk = x => !!x.dash || (S.co === 'HOT' && x.t === 'num' && !x.alpha);
 const stepsRaw = () => {
   normalizeS();
@@ -1582,7 +1585,7 @@ function need(fs, o, out, pre = '') {
     else if (x.t === 'photo') { if (!(v && v.length)) out.push('חסרה תמונה בקטגוריה: ' + L); }
     else if (x.t === 'multi') { if (!(v && v.length)) out.push('יש לבחור לפחות פעולה אחת'); }
     else if (x.t === 'count') { if (v === undefined || v === null || v === '') out.push('יש לבחור ' + L); }
-    else if (v && dashOk(x) && !/\d/.test(v)) out.push('נא להזין מספר תקין (ספרות, ומקף אם צריך): ' + L);
+    else if (v && !x.alpha && dashOk(x) && !/\d/.test(v)) out.push('נא להזין מספר תקין (ספרות, ומקף אם צריך): ' + L);
     else if (!v || !String(v).trim()) out.push(x.t === 'choice' ? 'יש לבחור: ' + L : x.t === 'num' ? 'נא להזין מספר: ' + L : 'נא למלא: ' + L);
   }
 }
