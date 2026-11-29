@@ -3020,6 +3020,24 @@ function docsOf(out, ph) {
     { name: 'הפעלה', label: 'PDF הפעלה', title: 'דוח ביצוע עבודה – הפעלה', ...pick('act') }
   ];
 }
+// הודעת וואטסאפ קצרה שמצורפת לקובצי ה-PDF: פרויקט, עיר, כתובת, ארונית/קלוז׳ר עם מספר, הפעלה
+function waSummary(out) {
+  const g = re => (out.find(l => re.test(l[0])) || [])[1];
+  const L = [];
+  const pj = g(/^שם פרויקט$/), city = g(/^עיר$/), ad = g(/^כתובת$/);
+  if (pj) L.push('פרויקט: ' + pj);
+  if (city) L.push('עיר: ' + city);
+  if (ad) L.push('כתובת: ' + ad);
+  const cab = g(/^מספר ארונית$/);
+  if (cab) L.push('ארונית: ' + cab);
+  const loc = out.find(l => /^מספר (גוב|עמוד)$/.test(l[0]));
+  const ct = g(/^סוג קלוז׳ר$/);
+  const cls = out.filter(l => /^קלוז׳ר \d+$/.test(l[0])).map(l => ((l[1] || '').match(/מספר קלוז׳ר: ([^·]+)/) || [])[1]).filter(Boolean).map(x => x.trim());
+  if (ct || loc || cls.length) L.push('קלוז׳ר' + (ct ? ' (' + ct + ')' : '') + (loc ? ': ' + loc[0].replace('מספר ', '') + ' ' + loc[1] : '') + (cls.length ? ': ' + cls.join(', ') : ''));
+  const act = out.filter(l => /הפעלה/.test(l[0]) && /^(כולל|לא כולל)/.test(l[1]) && !/^צילום|תמונ/.test(l[0]));
+  if (act.length) L.push('הפעלה: ' + act.map(l => (act.length > 1 ? l[0].replace(/\s*–?\s*הפעלה$/, '').trim() + ' ' : '') + l[1]).join(', ') + (cab && act.some(l => /^כולל/.test(l[1])) ? ' (ארונית ' + cab + ')' : ''));
+  return L.join('\n');
+}
 function pdfSet(out, ph, base) {
   const docs = docsOf(out, ph).map(d => ({ ...d, fn: base + (d.name ? '-' + d.name : '') + '.pdf', p: getPdf(d.out, d.ph, d.title) }));
   docs.forEach(d => d.p.catch(() => {}));
@@ -3027,7 +3045,7 @@ function pdfSet(out, ph, base) {
   const share = async ttl => {
     const blobs = await Promise.all(docs.map(d => d.p)), fls = blobs.map((b, k) => new File([b], docs[k].fn, { type: 'application/pdf' }));
     if (navigator.canShare && navigator.canShare({ files: fls })) {
-      try { await navigator.share({ files: fls, title: ttl }); }
+      try { await navigator.share({ files: fls, title: ttl, text: waSummary(out) }); }
       catch (e) {
         if (e && e.name === 'AbortError') return;
         if (e && e.name === 'NotAllowedError') { toast('ה-PDF מוכן, לחצו שוב על שיתוף'); return; }
