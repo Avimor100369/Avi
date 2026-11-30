@@ -1375,11 +1375,14 @@ const CL = () => [
   NOTES
 ];
 
+// PPC: כמות יח״ד חובה + תמונת בניין חובה; התמונה הנוספת בשלב הזה נקראת "תיבות דואר"
+const isPPC = () => S.cl === 'פנימי' && S.it === 'PPC';
+const PPC_BLD = { ...f('ph:ppc:bld', 'photo', 'צילום בניין', { show: isPPC }), grp: 'both' };
 const CAB = () => [
-  { title: 'פרטי ארונית', fields: [cabNum('cab', 'מספר ארונית'), f('cl', 'choice', 'מיקום ארונית', { o: ['חיצוני', 'פנימי'] }), f('ext', 'choice', 'מיקום חיצוני', { o: ['פילר', 'עמוד', 'חזית', 'עורף', 'אחר'], show: () => S.cl === 'חיצוני' }), f('extNum', 'num', 'מספר עמוד', { show: () => S.cl === 'חיצוני' && S.ext === 'עמוד' }), { ...f('extPil', 'num', 'מספר פילר'), get alpha() { return S.co === 'HOT'; }, get ph() { return this.alpha ? 'אנגלית, ספרות ומקף' : ''; }, show: () => S.cl === 'חיצוני' && S.ext === 'פילר' }, f('extO', 'text', 'פירוט', { show: () => S.cl === 'חיצוני' && S.ext === 'אחר' }), f('it', 'choice', 'סוג מיקום', { o: ['PPC', 'LSB'], show: () => S.cl === 'פנימי' }), f('fl', 'text', 'קומה', { show: () => S.cl === 'פנימי' })] },
+  { title: 'פרטי ארונית', fields: [cabNum('cab', 'מספר ארונית'), f('cl', 'choice', 'מיקום ארונית', { o: ['חיצוני', 'פנימי'] }), f('ext', 'choice', 'מיקום חיצוני', { o: ['פילר', 'עמוד', 'חזית', 'עורף', 'אחר'], show: () => S.cl === 'חיצוני' }), f('extNum', 'num', 'מספר עמוד', { show: () => S.cl === 'חיצוני' && S.ext === 'עמוד' }), { ...f('extPil', 'num', 'מספר פילר'), get alpha() { return S.co === 'HOT'; }, get ph() { return this.alpha ? 'אנגלית, ספרות ומקף' : ''; }, show: () => S.cl === 'חיצוני' && S.ext === 'פילר' }, f('extO', 'text', 'פירוט', { show: () => S.cl === 'חיצוני' && S.ext === 'אחר' }), f('it', 'choice', 'סוג מיקום', { o: ['PPC', 'LSB'], show: () => S.cl === 'פנימי' }), f('units', 'num', 'כמות יח״ד', { digits: 1, grp: 'both', show: isPPC }), f('fl', 'text', 'קומה', { show: () => S.cl === 'פנימי' })] },
   { title: 'היתוכים ומפצלים', fields: [f('fus', 'num', 'מספר היתוכים'), f('ns', 'count', 'כמות מפצלים'), f('spl', 'rows', 'מפצל', { n: 'ns', cols: [f('t', 'choice', 'סוג מפצל', { o: [...SP, 'Pigtail'] })] })] },
-  { title: 'הפעלה', fields: [f('act', 'choice', 'הפעלה', { o: ['כולל הפעלה', 'לא כולל הפעלה'], grp: 'both' }), f('units', 'num', 'כמות יח״ד', { digits: 1, grp: 'both', show: () => S.act === 'כולל הפעלה' })] },
-  { title: 'תמונות', fields: [...['תמונה מרחוק', 'תמונה מקרוב'].map(l => f('ph:' + l, 'photo', l, { show: () => S.act !== 'כולל הפעלה' })), ...ACTPH('cab', () => S.act === 'כולל הפעלה')] },
+  { title: 'הפעלה', fields: [f('act', 'choice', 'הפעלה', { o: ['כולל הפעלה', 'לא כולל הפעלה'], grp: 'both' })] },
+  { title: 'תמונות', fields: [...['תמונה מרחוק', 'תמונה מקרוב'].map(l => f('ph:' + l, 'photo', l, { show: () => S.act !== 'כולל הפעלה' })), ...ACTPH('cab', () => S.act === 'כולל הפעלה'), PPC_BLD] },
   NOTES
 ];
 
@@ -1414,12 +1417,9 @@ const MT = () => {
         f('fPole', 'num', 'מספר עמוד', { show: () => has('תיקון בארונית')() && S.fcl === 'חיצוני' && S.fext === 'עמוד' }),
         f('fextO', 'text', 'פירוט', { show: () => has('תיקון בארונית')() && S.fcl === 'חיצוני' && S.fext === 'אחר' }),
         f('aCab', 'choice', 'תיקון בארונית – הפעלה', { o: ACT_YN, show: has('תיקון בארונית'), grp: 'both' }),
-        f('uCab', 'num', 'תיקון בארונית – כמות יח״ד', { digits: 1, grp: 'both', show: () => has('תיקון בארונית')() && S.aCab === 'כולל הפעלה' }),
         f('fSp', 'choice', 'סוג מפצל', { o: SP, show: has('החלפת מפצל') }),
         f('aSpl', 'choice', 'החלפת מפצל – הפעלה', { o: ACT_YN, show: has('החלפת מפצל'), grp: 'both' }),
-        f('uSpl', 'num', 'החלפת מפצל – כמות יח״ד', { digits: 1, grp: 'both', show: () => has('החלפת מפצל')() && S.aSpl === 'כולל הפעלה' }),
         f('aPig', 'choice', 'החלפת Pigtail – הפעלה', { o: ACT_YN, show: has('החלפת Pigtail'), grp: 'both' }),
-        f('uPig', 'num', 'החלפת Pigtail – כמות יח״ד', { digits: 1, grp: 'both', show: () => has('החלפת Pigtail')() && S.aPig === 'כולל הפעלה' }),
         f('nK', 'count', 'כמות קלוז׳רים שנפתחו', { show: has('פתיחת קלוז׳רים') }),
         f('cls', 'rows', 'קלוז׳ר', { n: 'nK', show: has('פתיחת קלוז׳רים'), cols: [f('n', 'num', 'מספר קלוז׳ר', { alpha: true, ph: 'ספרות, אנגלית ומקף' }), f('fus', 'num', 'כמות היתוכים')] })
       ] }
@@ -1477,10 +1477,10 @@ const stepsRaw = () => {
   { title: 'פרטים ראשוניים', fields: [f('contractor', 'text', 'קבלן מבצע', { get ro() { return !!(getSess() || {}).contractor; } }), f('date', 'date', 'תאריך ביצוע'), f('project', 'text', 'שם פרויקט/מפה'), f('city', 'city', 'עיר'), f('address', 'addr', 'כתובת'), f('hn', 'text', 'מספר בית', { ph: 'למשל 10 או 10א' })] },
   { title: 'בחירת חברה', fields: [f('co', 'choice', 'חברה', { o: ['IBC', 'HOT', 'UNIGAEA', 'RIMON'] })] },
   { title: 'סוג עבודה', fields: [f('wk', 'choice', 'סוג עבודה', { o: uni ? ['לקוח עסקי', 'התקנת פנל', 'תחזוקה', 'ציר הזנה'] : ['הקמות', 'תחזוקה', 'ציר הזנה', WK_ACT].filter(w => !(S.co === 'HOT' && w === 'תחזוקה' && S.wk !== 'תחזוקה')) })] },
-  ...(build ? [{ title: S.wk, fields: [f('ks', 'choice', 'מה הוקם?', { o: uni ? ['קלוז׳ר', 'ארונית'] : ['קלוז׳ר', 'ארונית', 'התקנת פנל'] })] }, ...(S.ks === 'קלוז׳ר' ? CL() : S.ks === 'ארונית' ? CAB() : S.ks === 'התקנת פנל' ? PNL() : [])] : S.wk === 'תחזוקה' ? MT() : S.wk === 'ציר הזנה' ? CL() : S.wk === 'התקנת פנל' ? PNL() : S.wk === WK_ACT ? [{ ...CAB()[0], fields: [...CAB()[0].fields, f('units', 'num', 'כמות יח״ד', { digits: 1, grp: 'both' })] }, { title: 'תמונות הפעלה', fields: ACTPH('hp') }, NOTES_ACT] : [])
+  ...(build ? [{ title: S.wk, fields: [f('ks', 'choice', 'מה הוקם?', { o: uni ? ['קלוז׳ר', 'ארונית'] : ['קלוז׳ר', 'ארונית', 'התקנת פנל'] })] }, ...(S.ks === 'קלוז׳ר' ? CL() : S.ks === 'ארונית' ? CAB() : S.ks === 'התקנת פנל' ? PNL() : [])] : S.wk === 'תחזוקה' ? MT() : S.wk === 'ציר הזנה' ? CL() : S.wk === 'התקנת פנל' ? PNL() : S.wk === WK_ACT ? [CAB()[0], { title: 'תמונות הפעלה', fields: [...ACTPH('hp'), PPC_BLD] }, NOTES_ACT] : [])
   ];
 };
-const steps = () => stepsRaw().map(st => st.fields.some(x => x.t === 'photo' && !x.opt) ? { ...st, fields: [...st.fields, f('ph:extra:' + st.title, 'photo', 'צילום / גלריה נוספים (לא חובה)', { opt: 1 })] } : st);
+const steps = () => stepsRaw().map(st => st.fields.some(x => x.t === 'photo' && !x.opt) ? { ...st, fields: [...st.fields, f('ph:extra:' + st.title, 'photo', st.fields.includes(PPC_BLD) ? () => isPPC() ? 'תיבות דואר (לא חובה)' : 'צילום / גלריה נוספים (לא חובה)' : 'צילום / גלריה נוספים (לא חובה)', { opt: 1 })] } : st);
 
 
 /* ===== יישובים: השלמה אוטומטית (datalist) + אזהרה רכה על שם שלא ברשימה ===== */
