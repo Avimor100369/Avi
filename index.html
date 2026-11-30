@@ -1739,7 +1739,7 @@ function fld(x, o) {
     const mk = (txt, ic, cap) => {
       const inp = h('input', {
         type: 'file', accept: 'image/*', style: 'display:none',
-        ...(cap ? { capture: 'environment' } : {}),
+        ...(cap ? { capture: 'environment' } : { multiple: true }),   // גלריה: בחירת כמה תמונות בבת אחת
         onchange: e => { [...e.target.files].forEach(fl => shrink(fl, d => { p.push(d); draw(); })); }
       });
       return h('div', { style: 'flex:1' }, inp,
