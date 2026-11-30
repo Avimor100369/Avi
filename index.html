@@ -1362,8 +1362,10 @@ const PNL = () => [
   NOTES
 ];
 
+// בהקמת קלוז׳ר ב-HOT וב-IBC אפשר לבחור גם פילר כמיקום
+const locPil = () => (S.co === 'HOT' || S.co === 'IBC') && S.ks === 'קלוז׳ר' && S.wk !== 'תחזוקה' && S.wk !== 'ציר הזנה';
 const CL = () => [
-  { title: 'מיקום', fields: [f('loc', 'choice', 'גוב או עמוד', { o: ['גוב', 'עמוד', 'אחר'] }), f('locNum', 'num', () => 'מספר ' + S.loc, { alpha: true, ph: 'ספרות, אנגלית ומקף', show: () => S.loc === 'גוב' || S.loc === 'עמוד' }), f('locO', 'text', 'פירוט מיקום (אחר)', { show: () => S.loc === 'אחר' })] },
+  { title: 'מיקום', fields: [f('loc', 'choice', () => locPil() ? 'גוב, עמוד או פילר' : 'גוב או עמוד', { get o() { return locPil() ? ['גוב', 'עמוד', 'פילר', 'אחר'] : ['גוב', 'עמוד', 'אחר']; } }), f('locNum', 'num', () => 'מספר ' + S.loc, { alpha: true, ph: 'ספרות, אנגלית ומקף', show: () => S.loc === 'גוב' || S.loc === 'עמוד' || S.loc === 'פילר' }), f('locO', 'text', 'פירוט מיקום (אחר)', { show: () => S.loc === 'אחר' })] },
   { title: 'סוג קלוז׳ר', fields: [f('ct', 'choice', 'סוג קלוז׳ר', { o: [...CT_INST, 'פתיחה סגירה'] }), f('ctFor', 'text', 'פתיחה סגירה עבור', { show: () => S.ct === 'פתיחה סגירה' }), f('win', 'choice', 'התקנת חלון', { o: ['כן', 'לא'], show: () => isUni() && (S.wk === 'לקוח עסקי' || S.wk === 'ציר הזנה') && CT_INST.includes(S.ct) })] },
   { title: 'היתוכים וכבלים', fields: [f('fus', 'num', 'כמות היתוכים בקלוז׳ר'), f('nc', 'count', 'כמות הכנסת כבלים'), f('cables', 'rows', 'כבל', { n: 'nc', cols: [f('t', 'choice', 'סוג כבל', { o: CB }), { ...f('n', 'num', 'מספר כבל'), get dash() { return S.co === 'HOT'; }, get alpha() { return S.co === 'HOT' && S.wk === 'ציר הזנה'; }, get ph() { return this.alpha ? 'אנגלית, ספרות ומקף' : this.dash ? 'ניתן להזין גם מקף (-)' : ''; } }] })] },
   { title: 'תמונות', fields: PH(isUni() && S.wk === 'ציר הזנה' ? [...CL_PH, 'צילום מדבקת מספר UNIGAEA'] : CL_PH) },
@@ -1371,7 +1373,7 @@ const CL = () => [
 ];
 
 const CAB = () => [
-  { title: 'פרטי ארונית', fields: [cabNum('cab', 'מספר ארונית'), f('cl', 'choice', 'מיקום ארונית', { o: ['חיצוני', 'פנימי'] }), f('ext', 'choice', 'מיקום חיצוני', { o: ['פילר', 'עמוד', 'חזית', 'עורף', 'אחר'], show: () => S.cl === 'חיצוני' }), f('extNum', 'num', 'מספר עמוד', { show: () => S.cl === 'חיצוני' && S.ext === 'עמוד' }), f('extPil', 'num', 'מספר פילר', { show: () => S.cl === 'חיצוני' && S.ext === 'פילר' }), f('extO', 'text', 'פירוט', { show: () => S.cl === 'חיצוני' && S.ext === 'אחר' }), f('it', 'choice', 'סוג מיקום', { o: ['PPC', 'LSB'], show: () => S.cl === 'פנימי' }), f('fl', 'text', 'קומה', { show: () => S.cl === 'פנימי' })] },
+  { title: 'פרטי ארונית', fields: [cabNum('cab', 'מספר ארונית'), f('cl', 'choice', 'מיקום ארונית', { o: ['חיצוני', 'פנימי'] }), f('ext', 'choice', 'מיקום חיצוני', { o: ['פילר', 'עמוד', 'חזית', 'עורף', 'אחר'], show: () => S.cl === 'חיצוני' }), f('extNum', 'num', 'מספר עמוד', { show: () => S.cl === 'חיצוני' && S.ext === 'עמוד' }), { ...f('extPil', 'num', 'מספר פילר'), get alpha() { return S.co === 'HOT'; }, get ph() { return this.alpha ? 'אנגלית, ספרות ומקף' : ''; }, show: () => S.cl === 'חיצוני' && S.ext === 'פילר' }, f('extO', 'text', 'פירוט', { show: () => S.cl === 'חיצוני' && S.ext === 'אחר' }), f('it', 'choice', 'סוג מיקום', { o: ['PPC', 'LSB'], show: () => S.cl === 'פנימי' }), f('fl', 'text', 'קומה', { show: () => S.cl === 'פנימי' })] },
   { title: 'היתוכים ומפצלים', fields: [f('fus', 'num', 'מספר היתוכים'), f('ns', 'count', 'כמות מפצלים'), f('spl', 'rows', 'מפצל', { n: 'ns', cols: [f('t', 'choice', 'סוג מפצל', { o: [...SP, 'Pigtail'] })] })] },
   { title: 'הפעלה', fields: [f('act', 'choice', 'הפעלה', { o: ['כולל הפעלה', 'לא כולל הפעלה'], grp: 'both' })] },
   { title: 'תמונות', fields: [...['תמונה מרחוק', 'תמונה מקרוב'].map(l => f('ph:' + l, 'photo', l, { show: () => S.act !== 'כולל הפעלה' })), ...ACTPH('cab', () => S.act === 'כולל הפעלה')] },
@@ -1440,6 +1442,7 @@ const normalizeS = () => {
   const lockedCn = (getSess() || {}).contractor;
   if (lockedCn) S.contractor = lockedCn;                       // שם הקבלן נקבע לפי המשתמש המחובר
   if (CT_LEGACY[S.ct]) S.ct = CT_LEGACY[S.ct];
+  if (S.loc === 'פילר' && !locPil()) { delete S.loc; delete S.locNum; }
   if (S.ct === 'פתיחה סגירה') delete S.win;                    // בפתיחה סגירה אין התקנת חלון
   if (S.wk === 'תחזוקה' && S.sub === 'העתקות') S.ks = 'קלוז׳ר';   // העתקות = קלוז׳ר בלבד
   if (S.acts && S.acts.includes('החלפת פיקטל')) S.acts = S.acts.map(x => x === 'החלפת פיקטל' ? 'החלפת Pigtail' : x);
@@ -1464,7 +1467,7 @@ const stepsRaw = () => {
   normalizeS();
   const uni = isUni(), build = S.wk === 'הקמות' || S.wk === 'לקוח עסקי';
   return [
-  { title: 'פרטים ראשוניים', fields: [f('contractor', 'text', 'קבלן מבצע', { get ro() { return !!(getSess() || {}).contractor; } }), f('date', 'date', 'תאריך ביצוע'), f('project', 'text', 'שם פרויקט'), f('city', 'city', 'עיר'), f('address', 'addr', 'כתובת')] },
+  { title: 'פרטים ראשוניים', fields: [f('contractor', 'text', 'קבלן מבצע', { get ro() { return !!(getSess() || {}).contractor; } }), f('date', 'date', 'תאריך ביצוע'), f('project', 'text', 'שם פרויקט/מפה'), f('city', 'city', 'עיר'), f('address', 'addr', 'כתובת'), f('hn', 'text', 'מספר בית', { opt: 1, ph: 'למשל 10 או 10א' }), f('en', 'text', 'כניסה', { opt: 1, ph: 'למשל א׳ (לא חובה)' })] },
   { title: 'בחירת חברה', fields: [f('co', 'choice', 'חברה', { o: ['IBC', 'HOT', 'UNIGAEA', 'RIMON'] })] },
   { title: 'סוג עבודה', fields: [f('wk', 'choice', 'סוג עבודה', { o: uni ? ['לקוח עסקי', 'התקנת פנל', 'תחזוקה', 'ציר הזנה'] : ['הקמות', 'תחזוקה', 'ציר הזנה', WK_ACT].filter(w => !(S.co === 'HOT' && w === 'תחזוקה' && S.wk !== 'תחזוקה')) })] },
   ...(build ? [{ title: S.wk, fields: [f('ks', 'choice', 'מה הוקם?', { o: uni ? ['קלוז׳ר', 'ארונית'] : ['קלוז׳ר', 'ארונית', 'התקנת פנל'] })] }, ...(S.ks === 'קלוז׳ר' ? CL() : S.ks === 'ארונית' ? CAB() : S.ks === 'התקנת פנל' ? PNL() : [])] : S.wk === 'תחזוקה' ? MT() : S.wk === 'ציר הזנה' ? CL() : S.wk === 'התקנת פנל' ? PNL() : S.wk === WK_ACT ? [CAB()[0], { title: 'תמונות הפעלה', fields: ACTPH('hp') }, NOTES_ACT] : [])
@@ -1479,6 +1482,7 @@ const normCity = t => String(t || '').replace(/[׳'’`"״]/g, '').replace(/[-�
 const CITY_SET = new Set(CITY_LIST.map(normCity));
 
 // כתובת: אם לא נבחרה מרשימת ההצעות – שואלים פעם אחת (רק כשהשירות זמין, כדי לא להציק בלי קליטה)
+const fullAddr = o => [o.address, o.hn, o.en ? 'כניסה ' + o.en : ''].map(v => String(v || '').trim()).filter(Boolean).join(' ');
 function addrOk(st) {
   if (!st.fields.some(x => x.t === 'addr') || !S.address) return true;
   const a = String(S.address).trim();
@@ -2109,7 +2113,7 @@ async function _saveWorkRecord(out, ph) {
     };
     const extraPayload = Object.assign({}, reportPayload, {
       city: S.city || null,
-      address: S.address || null,
+      address: fullAddr(S) || null,
       company: S.co || null,
       photos: JSON.stringify(uploadedPhotos)
     });
@@ -2148,7 +2152,7 @@ async function _saveWorkRecord(out, ph) {
     meta: {
       contractor: S.contractor || '', date: S.date || '',
       project: S.project || 'עבודה ללא שם', city: S.city || '',
-      address: S.address || '', co: S.co || '', wk: S.wk || '',
+      address: fullAddr(S), co: S.co || '', wk: S.wk || '',
       sub: S.ks || S.sub || '', tk: S.tk || ''
     }
   };
@@ -3026,10 +3030,11 @@ function docsOf(out, ph) {
 function waSummary(out, gps) {
   const g = re => (out.find(l => re.test(l[0])) || [])[1];
   const L = [];
-  const pj = g(/^שם פרויקט$/), city = g(/^עיר$/), ad = g(/^כתובת$/);
+  const hn = g(/^מספר בית$/), en = g(/^כניסה$/);
+  const pj = g(/^שם פרויקט(\/מפה)?$/), city = g(/^עיר$/), ad = g(/^כתובת$/);
   if (pj) L.push('פרויקט: ' + pj);
   if (city) L.push('עיר: ' + city);
-  if (ad) L.push('כתובת: ' + ad);
+  if (ad) L.push('כתובת: ' + [ad, hn, en ? 'כניסה ' + en : ''].filter(Boolean).join(' '));
   const cab = g(/^מספר ארונית$/);
   if (cab) L.push('ארונית: ' + cab);
   const loc = out.find(l => /^מספר (גוב|עמוד)$/.test(l[0]));
