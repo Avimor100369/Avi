@@ -3079,7 +3079,7 @@ function pdfSet(out, ph, base, gpsFn) {
     const plain = blobs.map((b, k) => new File([b], 'report-' + (k + 1) + '.pdf', { type: 'application/pdf' }));
     const set = [fls, plain].find(a => navigator.canShare && navigator.canShare({ files: a }));
     if (set) {
-      const attempt = async a => navigator.share({ files: a, title: ttl })   // בלי text: וואטסאפ מתעלם ממנו, ובחלק מהמכשירים הוא גורם לכישלון השיתוף;
+      const attempt = async a => navigator.share({ files: a, title: ttl, text: msg() })
       try { await attempt(set); }
       catch (e) {
         if (e && e.name === 'AbortError') return;
