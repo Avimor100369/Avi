@@ -3325,5 +3325,57 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') {
   });
 }
 </script>
+<script>
+/* עדכון שקט: בודק אם עלתה גרסה חדשה. בדף הבית – מתרענן לבד; באמצע דיווח – מחכה (הטיוטה נשמרת אוטומטית). */
+(() => {
+  if (!('fetch' in window) || location.protocol !== 'https:') return;
+  let base = null, pending = false, bar = null, checking = false;
+  const sig = async () => {
+    const r = await fetch('./index.html?_v=' + Date.now(), { method: 'HEAD', cache: 'no-store' });
+    if (!r.ok) return null;
+    return (r.headers.get('etag') || '') + '|' + (r.headers.get('last-modified') || '') + '|' + (r.headers.get('content-length') || '');
+  };
+  const atHome = () => {
+    try { return i < 0 && !viewingWork && !lightboxData && !document.querySelector('.dlg, .modal.on'); } catch (e) { return false; }
+  };
+  const reload = () => { try { if (typeof wd === 'function') wd(); } catch (e) {} location.reload(); };
+  const showBar = () => {
+    if (bar) return;
+    bar = document.createElement('div');
+    bar.setAttribute('dir', 'rtl');
+    bar.style.cssText = 'position:fixed;top:0;left:0;right:0;z-index:99999;background:#0f4c81;color:#fff;padding:9px 14px;font:600 14px Heebo,Arial,sans-serif;display:flex;gap:10px;align-items:center;justify-content:space-between';
+    bar.innerHTML = '<span>🔄 יש גרסה חדשה – האפליקציה תתעדכן אחרי שתסיים את הדיווח</span>';
+    const b = document.createElement('button');
+    b.textContent = 'עדכן עכשיו';
+    b.style.cssText = 'background:#fff;color:#0f4c81;border:0;border-radius:8px;padding:6px 12px;font:700 13px Heebo,Arial,sans-serif';
+    b.onclick = reload;
+    bar.appendChild(b);
+    document.body.appendChild(bar);
+  };
+  const apply = () => {
+    if (!pending) return;
+    if (!atHome()) { showBar(); return; }
+    // הגנה מלולאת רענון: לכל היותר רענון אוטומטי אחד ב-10 דקות
+    try { const t = +localStorage.getItem('upd_at') || 0; if (Date.now() - t < 600000) return; localStorage.setItem('upd_at', String(Date.now())); } catch (e) {}
+    reload();
+  };
+  const check = async () => {
+    if (checking || document.hidden) return;
+    checking = true;
+    try {
+      const s = await sig();
+      if (s) { if (base === null) base = s; else if (s !== base) pending = true; }
+    } catch (e) {}
+    checking = false;
+    apply();
+  };
+  window.addEventListener('load', () => setTimeout(async () => { try { base = await sig(); } catch (e) {} }, 1500));
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) check(); });
+  window.addEventListener('focus', check);
+  setInterval(check, 5 * 60 * 1000);
+  setInterval(apply, 5000);   // כשהטכנאי חוזר לדף הבית – מתעדכן
+  window.__upd = { check, apply, get pending() { return pending; } };
+})();
+</script>
 </body>
 </html>
