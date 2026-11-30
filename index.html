@@ -3074,6 +3074,7 @@ function pdfSet(out, ph, base, gpsFn) {
     catch (e) { if (!quiet) toast('לא הצלחתי להעתיק'); return false; }
   };
   const share = async ttl => {
+    if (/Android/i.test(navigator.userAgent)) copyMsg(true);   // באנדרואיד וואטסאפ לפעמים מתעלם מהטקסט – מועתק ללוח להדבקה
     const blobs = await Promise.all(docs.map(d => d.p)), fls = blobs.map((b, k) => new File([b], docs[k].fn, { type: 'application/pdf' }));
     // אם המכשיר מסרב לשם הקובץ הארוך – מנסים שוב עם שם פשוט, כדי שהשיתוף תמיד ייפתח
     const plain = blobs.map((b, k) => new File([b], 'report-' + (k + 1) + '.pdf', { type: 'application/pdf' }));
@@ -3103,7 +3104,8 @@ function pdfSet(out, ph, base, gpsFn) {
   const btns = (okFirst, beforeSave) => [
     h('button', { cls: 'btn' + (okFirst ? ' ok' : ''), onclick: e => busy(e, async () => { if (beforeSave) await beforeSave(); await share('דוח ביצוע עבודה'); }) }, svgIcon(ICONS.share, 19), many ? 'שיתוף 2 קובצי PDF (ארון + הפעלה)' : 'שיתוף PDF (עם תמונות)'),
     h('button', { cls: 'btn' + (okFirst ? '' : ' sec'), onclick: e => busy(e, async () => { if (beforeSave) await beforeSave(); await download(); }) }, svgIcon(ICONS.dl, 19), many ? 'הורדת PDF ארון + PDF הפעלה' : 'הורדת PDF למכשיר'),
-    ...(canPick ? docs.map(d => h('button', { cls: 'btn sec', onclick: e => busy(e, async () => { const hnd = await pickHandle(d.fn, 'application/pdf', 'pdf'); if (beforeSave) await beforeSave(); const b = await d.p; if (hnd) { await writeHandle(hnd, b); toast('הקובץ נשמר'); } else dl(b, d.fn); }) }, svgIcon(ICONS.folder, 19), d.label ? 'שמירה בשם… ' + d.label : 'שמירה בשם… (בחירת נתיב)')) : []),
+    ...(canPick ? docs.map(d => h('button', { cls: 'btn sec', onclick: e => busy(e, async () => { const hnd = await pickHandle(d.fn, 'application/pdf', 'pdf'); if (beforeSave) await beforeSave(); const b = await d.p; if (hnd) { await writeHandle(hnd, b); toast('הקובץ נשמר'); } else dl(b, d.fn); }) }, svgIcon(ICONS.folder, 19), d.label ? 'שמירה בשם… ' + d.label : 'שמירה בשם… (בחירת נתיב)')) : []),,
+    ...(/Android/i.test(navigator.userAgent) ? [copyBtn()] : [])
   ];
   return { docs, share, download, saveAs, btns };
 }
