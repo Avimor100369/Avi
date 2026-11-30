@@ -3049,7 +3049,20 @@ function waSummary(out, gps) {
   if (gps && gps.latitude != null) { const c = gps.latitude.toFixed(6) + ', ' + gps.longitude.toFixed(6); L.push('מיקום: https://www.google.com/maps?q=' + c.replace(' ', '')); L.push('נ.צ: ' + c); }
   return L.join('\n');
 }
+// שם קובץ ה-PDF כולל את הפרטים העיקריים – וואטסאפ מחפש גם בשמות קבצים
+function waName(out, fallback) {
+  const g = re => (out.find(l => re.test(l[0])) || [])[1];
+  const hn = g(/^מספר בית$/), loc = out.find(l => /^מספר (גוב|עמוד|פילר)$/.test(l[0])), cab = g(/^מספר ארונית$/);
+  const cls = out.filter(l => /^קלוז׳ר \d+$/.test(l[0])).map(l => ((l[1] || '').match(/מספר קלוז׳ר: ([^·]+)/) || [])[1]).filter(Boolean).map(x => x.trim());
+  const act = out.some(l => /הפעלה/.test(l[0]) && /^כולל/.test(l[1]) && !/^צילום|תמונ/.test(l[0]));
+  const parts = [g(/^שם פרויקט(\/מפה)?$/), g(/^עיר$/), [g(/^כתובת$/), hn].filter(Boolean).join(' '),
+    cab ? 'ארונית ' + cab : '', loc ? loc[0].replace('מספר ', '') + ' ' + loc[1] : '', cls.length ? 'קלוז׳ר ' + cls.join(',') : '', act ? 'הפעלה' : '', g(/^תאריך ביצוע$/)]
+    .map(x => String(x || '').trim()).filter(Boolean);
+  const n = parts.join(' - ').replace(/"/g, '״').replace(/[\\/:*?"<>|\u0000-\u001f]/g, '').replace(/\s+/g, ' ').trim().slice(0, 110);
+  return n || fallback;
+}
 function pdfSet(out, ph, base, gpsFn) {
+  base = waName(out, base);
   const docs = docsOf(out, ph).map(d => ({ ...d, fn: base + (d.name ? '-' + d.name : '') + '.pdf', p: getPdf(d.out, d.ph, d.title) }));
   docs.forEach(d => d.p.catch(() => {}));
   const wait = ms => new Promise(r => setTimeout(r, ms));
