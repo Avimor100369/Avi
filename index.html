@@ -1352,8 +1352,8 @@ const WK_ACT = 'הפעלה בלבד';
 const ACT6 = ['בדיקת עוצמות בצב״ד', 'סיום הפעלה מהצב״ד', 'מד אור עם דמוקס', 'ארון פתוח', 'ארון סגור עם מדבקה', 'צילום ארון מרחוק'];
 // בלי הפעלה: שתי תמונות חובה נוספות
 const NOACT_PH = ['תמונה צב״ד', 'תמונה מד אור עם דמוקס'];
-// שלוש הראשונות (צב״ד ומד אור) נכנסות ל-PDF ההפעלה; שלוש האחרונות (ארון פתוח/סגור/מרחוק) ל-PDF הארונית
-const ACTPH = (g, show, pre = '') => ACT6.map((l, k) => ({ ...f('ph:' + g + ':' + l, 'photo', pre + l, show ? { show } : {}), grp: k < 3 ? 'act' : 'cab' }));
+// צב״ד ומד אור – רק ב-PDF ההפעלה; ארון פתוח – רק בארונית; ארון סגור עם מדבקה וארון מרחוק – בשני הקבצים
+const ACTPH = (g, show, pre = '') => ACT6.map((l, k) => ({ ...f('ph:' + g + ':' + l, 'photo', pre + l, show ? { show } : {}), grp: k < 3 ? 'act' : k === 3 ? 'cab' : 'both' }));
 const CL_PH = ['תמונת קלוז׳ר', 'תמונת מגש היתוכים', 'תמונת סל איסוף', 'צילום כבלים בקלוז׳ר', 'צילום מרחוק של עמוד/גוב סגור'];
 const NOTES = { title: 'הערות', fields: [f('notes', 'area', 'טקסט חופשי', { opt: 1 })] };
 const NOTES_ACT = { title: 'הערות', fields: [f('notes', 'area', 'טקסט חופשי', { opt: 1, grp: 'act' })] };
@@ -3024,7 +3024,7 @@ function docsOf(out, ph) {
   const hasAct = ph.some(p => p[2] === 'act');
   const hasCab = out.some(l => l[2] === 'cab') || ph.some(p => p[2] === 'cab');
   if (!(hasAct && hasCab)) return [{ name: '', label: '', title: 'דוח ביצוע עבודה', out, ph }];
-  const pick = g => ({ out: out.filter(l => l[2] === 'gen' || l[2] === 'both' || l[2] === g), ph: ph.filter(p => p[2] === 'gen' || p[2] === g) });
+  const pick = g => ({ out: out.filter(l => l[2] === 'gen' || l[2] === 'both' || l[2] === g), ph: ph.filter(p => p[2] === 'gen' || p[2] === 'both' || p[2] === g) });
   return [
     { name: 'ארון', label: 'PDF ארון', title: 'דוח ביצוע עבודה – ארון', ...pick('cab') },
     { name: 'הפעלה', label: 'PDF הפעלה', title: 'דוח ביצוע עבודה – הפעלה', ...pick('act') }
@@ -3041,8 +3041,15 @@ function waSummary(out, gps) {
   if (ad) L.push('כתובת: ' + [ad, hn, en ? 'כניסה ' + en : ''].filter(Boolean).join(' '));
   const cab = g(/^מספר ארונית$/);
   if (cab) L.push('ארונית: ' + cab);
-  const loc = out.find(l => /^מספר (גוב|עמוד)$/.test(l[0]));
+  if (cab || g(/^מיקום ארונית$/)) {
+    const cl = g(/^מיקום ארונית$/), ext = g(/^מיקום חיצוני$/), it = g(/^סוג מיקום$/);
+    let p = '';
+    if (cl === 'חיצוני') p = ext === 'אחר' ? (g(/^פירוט$/) || '') : ext === 'עמוד' ? ['עמוד', g(/^מספר עמוד$/)].filter(Boolean).join(' ') : ext === 'פילר' ? ['פילר', g(/^מספר פילר$/)].filter(Boolean).join(' ') : (ext || '');
+    else if (cl === 'פנימי') p = [it, g(/^קומה$/) ? 'קומה ' + g(/^קומה$/) : ''].filter(Boolean).join(' ') || 'פנימי';
+    if (p) L.push('מיקום ארונית: ' + p);
+  }
   const ct = g(/^סוג קלוז׳ר$/);
+  const loc = ct ? out.find(l => /^מספר (גוב|עמוד|פילר)$/.test(l[0])) : null;   // בארונית 'מספר עמוד' הוא מיקום הארונית, לא קלוז׳ר
   const cls = out.filter(l => /^קלוז׳ר \d+$/.test(l[0])).map(l => ((l[1] || '').match(/מספר קלוז׳ר: ([^·]+)/) || [])[1]).filter(Boolean).map(x => x.trim());
   if (ct || loc || cls.length) L.push('קלוז׳ר' + (ct ? ' (' + ct + ')' : '') + (loc ? ': ' + loc[0].replace('מספר ', '') + ' ' + loc[1] : '') + (cls.length ? ': ' + cls.join(', ') : ''));
   const act = out.filter(l => /הפעלה/.test(l[0]) && /^(כולל|לא כולל)/.test(l[1]) && !/^צילום|תמונ/.test(l[0]));
