@@ -3058,7 +3058,7 @@ function waName(out, fallback) {
   const parts = [g(/^שם פרויקט(\/מפה)?$/), g(/^עיר$/), [g(/^כתובת$/), hn].filter(Boolean).join(' '),
     cab ? 'ארונית ' + cab : '', loc ? loc[0].replace('מספר ', '') + ' ' + loc[1] : '', cls.length ? 'קלוז׳ר ' + cls.join(',') : '', act ? 'הפעלה' : '', g(/^תאריך ביצוע$/)]
     .map(x => String(x || '').trim()).filter(Boolean);
-  const n = parts.join(' - ').replace(/"/g, '״').replace(/[\\/:*?"<>|\u0000-\u001f]/g, '').replace(/\s+/g, ' ').trim().slice(0, 110);
+  const n = parts.join(' - ').replace(/"/g, '״').replace(/[^\u0590-\u05FFA-Za-z0-9 \-_.,()'׳״]/g, '').replace(/\s+/g, ' ').trim().slice(0, 80);
   return n || fallback;
 }
 function pdfSet(out, ph, base, gpsFn) {
@@ -3076,11 +3076,19 @@ function pdfSet(out, ph, base, gpsFn) {
   const share = async ttl => {
     copyMsg(true);
     const blobs = await Promise.all(docs.map(d => d.p)), fls = blobs.map((b, k) => new File([b], docs[k].fn, { type: 'application/pdf' }));
-    if (navigator.canShare && navigator.canShare({ files: fls })) {
-      try { await navigator.share({ files: fls, title: ttl, text: msg() }); }
+    // אם המכשיר מסרב לשם הקובץ הארוך – מנסים שוב עם שם פשוט, כדי שהשיתוף תמיד ייפתח
+    const plain = blobs.map((b, k) => new File([b], 'report-' + (k + 1) + '.pdf', { type: 'application/pdf' }));
+    const set = [fls, plain].find(a => navigator.canShare && navigator.canShare({ files: a }));
+    if (set) {
+      const attempt = async a => navigator.share({ files: a, title: ttl, text: msg() });
+      try { await attempt(set); }
       catch (e) {
         if (e && e.name === 'AbortError') return;
         if (e && e.name === 'NotAllowedError') { toast('ה-PDF מוכן, לחצו שוב על שיתוף'); return; }
+        if (set === fls) {
+          try { await attempt(plain); return; }
+          catch (e2) { if (e2 && e2.name === 'AbortError') return; if (e2 && e2.name === 'NotAllowedError') { toast('ה-PDF מוכן, לחצו שוב על שיתוף'); return; } throw e2; }
+        }
         throw e;
       }
     } else for (let k = 0; k < blobs.length; k++) { dl(blobs[k], docs[k].fn); if (k < blobs.length - 1) await wait(600); }
