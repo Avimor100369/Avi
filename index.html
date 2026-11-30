@@ -1352,7 +1352,8 @@ const WK_ACT = 'הפעלה בלבד';
 const ACT6 = ['בדיקת עוצמות בצב״ד', 'סיום הפעלה מהצב״ד', 'מד אור עם דמוקס', 'ארון פתוח', 'ארון סגור עם מדבקה', 'צילום ארון מרחוק'];
 // בלי הפעלה: שתי תמונות חובה נוספות
 const NOACT_PH = ['תמונה צב״ד', 'תמונה מד אור עם דמוקס'];
-const ACTPH = (g, show, pre = '') => ACT6.map(l => ({ ...f('ph:' + g + ':' + l, 'photo', pre + l, show ? { show } : {}), grp: 'act' }));
+// שלוש הראשונות (צב״ד ומד אור) נכנסות ל-PDF ההפעלה; שלוש האחרונות (ארון פתוח/סגור/מרחוק) ל-PDF הארונית
+const ACTPH = (g, show, pre = '') => ACT6.map((l, k) => ({ ...f('ph:' + g + ':' + l, 'photo', pre + l, show ? { show } : {}), grp: k < 3 ? 'act' : 'cab' }));
 const CL_PH = ['תמונת קלוז׳ר', 'תמונת מגש היתוכים', 'תמונת סל איסוף', 'צילום כבלים בקלוז׳ר', 'צילום מרחוק של עמוד/גוב סגור'];
 const NOTES = { title: 'הערות', fields: [f('notes', 'area', 'טקסט חופשי', { opt: 1 })] };
 const NOTES_ACT = { title: 'הערות', fields: [f('notes', 'area', 'טקסט חופשי', { opt: 1, grp: 'act' })] };
@@ -3073,9 +3074,10 @@ function pdfSet(out, ph, base, gpsFn) {
     try { await navigator.clipboard.writeText(t); if (!quiet) toast('ההודעה הועתקה – הדביקו בצ׳אט'); return true; }
     catch (e) { if (!quiet) toast('לא הצלחתי להעתיק'); return false; }
   };
-  const share = async ttl => {
+  const share = async (ttl, idxs) => {
+    const ds = idxs ? idxs.map(k => docs[k]) : docs;
     if (/Android/i.test(navigator.userAgent)) copyMsg(true);   // באנדרואיד וואטסאפ לפעמים מתעלם מהטקסט – מועתק ללוח להדבקה
-    const blobs = await Promise.all(docs.map(d => d.p)), fls = blobs.map((b, k) => new File([b], docs[k].fn, { type: 'application/pdf' }));
+    const blobs = await Promise.all(ds.map(d => d.p)), fls = blobs.map((b, k) => new File([b], ds[k].fn, { type: 'application/pdf' }));
     // אם המכשיר מסרב לשם הקובץ הארוך – מנסים שוב עם שם פשוט, כדי שהשיתוף תמיד ייפתח
     const plain = blobs.map((b, k) => new File([b], 'report-' + (k + 1) + '.pdf', { type: 'application/pdf' }));
     const set = [fls, plain].find(a => navigator.canShare && navigator.canShare({ files: a }));
@@ -3091,7 +3093,7 @@ function pdfSet(out, ph, base, gpsFn) {
         }
         throw e;
       }
-    } else for (let k = 0; k < blobs.length; k++) { dl(blobs[k], docs[k].fn); if (k < blobs.length - 1) await wait(600); }
+    } else for (let k = 0; k < blobs.length; k++) { dl(blobs[k], ds[k].fn); if (k < blobs.length - 1) await wait(600); }
   };
   const copyBtn = () => h('button', { cls: 'btn sec', onclick: () => copyMsg(false) }, 'העתק הודעה (להדבקה בוואטסאפ)');
   const download = async () => { for (let k = 0; k < docs.length; k++) { dl(await docs[k].p, docs[k].fn); if (k < docs.length - 1) await wait(600); } };
@@ -3102,7 +3104,8 @@ function pdfSet(out, ph, base, gpsFn) {
   };
   const many = docs.length > 1;
   const btns = (okFirst, beforeSave) => [
-    h('button', { cls: 'btn' + (okFirst ? ' ok' : ''), onclick: e => busy(e, async () => { if (beforeSave) await beforeSave(); await share('דוח ביצוע עבודה'); }) }, svgIcon(ICONS.share, 19), many ? 'שיתוף 2 קובצי PDF (ארון + הפעלה)' : 'שיתוף PDF (עם תמונות)'),
+    ...(many ? docs.map((d, k) => h('button', { cls: 'btn' + (okFirst && k === 0 ? ' ok' : ''), onclick: e => busy(e, async () => { if (beforeSave) await beforeSave(); await share('דוח ביצוע עבודה – ' + d.name, [k]); }) }, svgIcon(ICONS.share, 19), 'שיתוף ' + d.label)) :
+      [h('button', { cls: 'btn' + (okFirst ? ' ok' : ''), onclick: e => busy(e, async () => { if (beforeSave) await beforeSave(); await share('דוח ביצוע עבודה'); }) }, svgIcon(ICONS.share, 19), 'שיתוף PDF (עם תמונות)')]),
     h('button', { cls: 'btn' + (okFirst ? '' : ' sec'), onclick: e => busy(e, async () => { if (beforeSave) await beforeSave(); await download(); }) }, svgIcon(ICONS.dl, 19), many ? 'הורדת PDF ארון + PDF הפעלה' : 'הורדת PDF למכשיר'),
     ...(canPick ? docs.map(d => h('button', { cls: 'btn sec', onclick: e => busy(e, async () => { const hnd = await pickHandle(d.fn, 'application/pdf', 'pdf'); if (beforeSave) await beforeSave(); const b = await d.p; if (hnd) { await writeHandle(hnd, b); toast('הקובץ נשמר'); } else dl(b, d.fn); }) }, svgIcon(ICONS.folder, 19), d.label ? 'שמירה בשם… ' + d.label : 'שמירה בשם… (בחירת נתיב)')) : []),,
     ...(/Android/i.test(navigator.userAgent) ? [copyBtn()] : [])
