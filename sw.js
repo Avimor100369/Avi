@@ -1,6 +1,6 @@
 /* UNIGAEA PWA service worker — scoped for GitHub Pages project repositories. */
 const CACHE_PREFIX = 'unigaea-pwa-';
-const CACHE_NAME = CACHE_PREFIX + 'v6';
+const CACHE_NAME = CACHE_PREFIX + 'v7';
 const APP_SHELL = ['./', './index.html', './manifest.webmanifest', './icon.svg', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', event => {
@@ -29,7 +29,7 @@ self.addEventListener('fetch', event => {
   if (request.mode === 'navigate') {
     event.respondWith((async () => {
       try {
-        const response = await fetch(request);
+        const response = await fetch(request, { cache: 'no-cache' });   // תמיד בודק מול השרת – כדי שעדכון יגיע מיד
         if (response && response.ok) {
           const cache = await caches.open(CACHE_NAME);
           cache.put(request, response.clone());
