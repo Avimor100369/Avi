@@ -1345,8 +1345,8 @@ const PH = a => a.map(l => f('ph:' + l, 'photo', l));
 const PHG = (g, a, show, pre = '') => a.map(l => f('ph:' + g + ':' + l, 'photo', pre + l, show ? { show } : {}));
 const isUni = () => S.co === 'UNIGAEA';
 // מספר ארונית: חובה רק בהוט; בשאר החברות אופציונלי (נקבע לפי החברה שנבחרה ברגע הבדיקה)
-// ב-HOT (שלא בתחזוקה) מותר להזין גם מקף (-) במספר הארונית
-const cabNum = (k, l, x = {}) => ({ ...f(k, 'num', l, x), get opt() { return S.co !== 'HOT'; }, get dash() { return S.co === 'HOT' && S.wk !== 'תחזוקה'; }, get ph() { return this.dash ? 'ניתן להזין גם מקף (-)' : ''; } });
+// ב-HOT (שלא בתחזוקה) מותר להזין גם מקף (-) במספר הארונית; ב-HOT מותרת גם האות P (p/פ מומרות ל-P)
+const cabNum = (k, l, x = {}) => ({ ...f(k, 'num', l, x), get opt() { return S.co !== 'HOT'; }, get dash() { return S.co === 'HOT' && S.wk !== 'תחזוקה'; }, get pLet() { return S.co === 'HOT'; }, get ph() { return this.dash ? 'ספרות, האות P ומקף (-)' : this.pLet ? 'ספרות והאות P' : ''; } });
 const WK_ACT = 'הפעלה בלבד';
 // תמונות חובה בהפעלה – בכל מקום שבו יש הפעלה. לכל קטגוריה לפחות תמונה אחת, וניתן להוסיף עוד
 const ACT6 = ['בדיקת עוצמות בצב״ד', 'סיום הפעלה מהצב״ד', 'מד אור עם דמוקס', 'ארון פתוח', 'ארון סגור עם מדבקה', 'צילום ארון מרחוק'];
@@ -1761,7 +1761,7 @@ function fld(x, o) {
       type: x.t === 'date' ? 'date' : 'text',
       placeholder: x.ph || '',
       ...(x.t === 'city' || x.t === 'addr' ? { autocomplete: 'off' } : {}),
-      ...(x.t === 'num' ? (x.alpha ? { inputmode: 'text', autocapitalize: 'characters', autocorrect: 'off', spellcheck: 'false', dir: 'ltr' } : dashOk(x) ? { inputmode: 'text' } : { inputmode: 'numeric', pattern: '[0-9]*' }) : {})
+      ...(x.t === 'num' ? (x.alpha ? { inputmode: 'text', autocapitalize: 'characters', autocorrect: 'off', spellcheck: 'false', dir: 'ltr' } : dashOk(x) || x.pLet ? { inputmode: 'text', autocapitalize: 'characters', autocorrect: 'off', spellcheck: 'false', dir: 'ltr' } : { inputmode: 'numeric', pattern: '[0-9]*' }) : {})
     });
     ip.value = o[x.k] || '';
     if (x.ro) { const cn = (getSess() || {}).contractor || ''; ip.value = cn; o[x.k] = cn; ip.readOnly = true; ip.setAttribute('aria-readonly', 'true'); ip.className = 'ro-fld'; }
@@ -1769,7 +1769,7 @@ function fld(x, o) {
     fv.setAttribute('class', 'fv' + (String(o[x.k] || '').trim() ? ' on' : ''));
     if (L.firstChild) L.firstChild.append(fv);
     ip.oninput = () => {
-      if (x.t === 'num') ip.value = ip.value.replace(x.alpha ? /[^A-Za-z0-9-]/g : dashOk(x) ? /[^\d-]/g : /\D/g, '');
+      if (x.t === 'num') ip.value = x.pLet && !x.alpha ? ip.value.replace(/[pפ]/g, 'P').replace(dashOk(x) ? /[^\dP-]/g : /[^\dP]/g, '') : ip.value.replace(x.alpha ? /[^A-Za-z0-9-]/g : dashOk(x) ? /[^\d-]/g : /\D/g, '');
       o[x.k] = ip.value;
       fv.classList.toggle('on', !!ip.value.trim());
       if (ip.value.trim()) { const g = ip.closest('.field-group'); if (g) g.classList.remove('miss'); }
