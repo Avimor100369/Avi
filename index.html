@@ -1480,7 +1480,7 @@ const stepsRaw = () => {
   ...(build ? [{ title: S.wk, fields: [f('ks', 'choice', 'מה הוקם?', { o: uni ? ['קלוז׳ר', 'ארונית'] : ['קלוז׳ר', 'ארונית', 'התקנת פנל'] })] }, ...(S.ks === 'קלוז׳ר' ? CL() : S.ks === 'ארונית' ? CAB() : S.ks === 'התקנת פנל' ? PNL() : [])] : S.wk === 'תחזוקה' ? MT() : S.wk === 'ציר הזנה' ? CL() : S.wk === 'התקנת פנל' ? PNL() : S.wk === WK_ACT ? [CAB()[0], { title: 'תמונות הפעלה', fields: [...ACTPH('hp'), PPC_BLD] }, NOTES_ACT] : [])
   ];
 };
-const steps = () => stepsRaw().map(st => st.fields.some(x => x.t === 'photo' && !x.opt) ? { ...st, fields: [...st.fields, f('ph:extra:' + st.title, 'photo', st.fields.includes(PPC_BLD) ? () => isPPC() ? 'תיבות דואר (לא חובה)' : 'צילום / גלריה נוספים (לא חובה)' : 'צילום / גלריה נוספים (לא חובה)', { opt: 1 })] } : st);
+const steps = () => stepsRaw().map(st => st.fields.some(x => x.t === 'photo' && !x.opt) ? { ...st, fields: [...st.fields, f('ph:extra:' + st.title, 'photo', st.fields.includes(PPC_BLD) ? () => isPPC() ? 'תיבות דואר' : 'צילום / גלריה נוספים (לא חובה)' : 'צילום / גלריה נוספים (לא חובה)', { opt: 1 })] } : st);
 
 
 /* ===== יישובים: השלמה אוטומטית (datalist) + אזהרה רכה על שם שלא ברשימה ===== */
