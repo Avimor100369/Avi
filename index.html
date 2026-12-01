@@ -1369,8 +1369,11 @@ const PNL = () => [
 // פעמון – רק ב-HOT: בהקמות (קלוז׳ר וארונית) ובהפעלה בלבד (ארונית)
 const bellOk = () => S.co === 'HOT' && (S.wk === 'הקמות' || S.wk === WK_ACT);   // + הפעלה בלבד (מיקום ארונית חיצוני)
 const locPil = () => (S.co === 'HOT' || S.co === 'IBC') && S.ks === 'קלוז׳ר' && S.wk !== 'תחזוקה' && S.wk !== 'ציר הזנה';
+// HOT הקמות קלוז׳ר: החלונית אחרי בחירת מיקום (כולל אחר) היא מספר הקלוז׳ר של הוט
+const HOT_CL_LBL = 'מספר קלוז׳ר (הוט)';
+const hotClNum = () => S.co === 'HOT' && S.wk === 'הקמות' && S.ks === 'קלוז׳ר';
 const CL = () => [
-  { title: 'מיקום', fields: [f('loc', 'choice', () => locPil() ? (bellOk() ? 'גוב, עמוד, פילר או פעמון' : 'גוב, עמוד או פילר') : 'גוב או עמוד', { get o() { return locPil() ? (bellOk() ? ['גוב', 'עמוד', 'פילר', 'פעמון', 'אחר'] : ['גוב', 'עמוד', 'פילר', 'אחר']) : ['גוב', 'עמוד', 'אחר']; } }), f('locNum', 'num', () => 'מספר ' + S.loc, { alpha: true, ph: 'ספרות, אנגלית ומקף', show: () => S.loc === 'גוב' || S.loc === 'עמוד' || S.loc === 'פילר' || S.loc === 'פעמון' }), f('locO', 'text', 'פירוט מיקום (אחר)', { show: () => S.loc === 'אחר' })] },
+  { title: 'מיקום', fields: [f('loc', 'choice', () => locPil() ? (bellOk() ? 'גוב, עמוד, פילר או פעמון' : 'גוב, עמוד או פילר') : 'גוב או עמוד', { get o() { return locPil() ? (bellOk() ? ['גוב', 'עמוד', 'פילר', 'פעמון', 'אחר'] : ['גוב', 'עמוד', 'פילר', 'אחר']) : ['גוב', 'עמוד', 'אחר']; } }), f('locNum', 'num', () => hotClNum() ? HOT_CL_LBL : 'מספר ' + S.loc, { alpha: true, ph: 'ספרות, אנגלית ומקף', show: () => S.loc === 'גוב' || S.loc === 'עמוד' || S.loc === 'פילר' || S.loc === 'פעמון' || (S.loc === 'אחר' && hotClNum()) }), f('locO', 'text', 'פירוט מיקום (אחר)', { show: () => S.loc === 'אחר' })] },
   { title: 'סוג קלוז׳ר', fields: [f('ct', 'choice', 'סוג קלוז׳ר', { o: [...CT_INST, 'פתיחה סגירה'] }), f('ctFor', 'text', 'פתיחה סגירה עבור', { show: () => S.ct === 'פתיחה סגירה' }), f('win', 'choice', 'התקנת חלון', { o: ['כן', 'לא'], show: () => isUni() && (S.wk === 'לקוח עסקי' || S.wk === 'ציר הזנה') && CT_INST.includes(S.ct) })] },
   { title: 'היתוכים וכבלים', fields: [f('fus', 'num', 'כמות היתוכים בקלוז׳ר'), f('nc', 'count', 'כמות הכנסת כבלים'), f('cables', 'rows', 'כבל', { n: 'nc', cols: [f('t', 'choice', 'סוג כבל', { o: CB }), { ...f('n', 'num', 'מספר כבל'), get dash() { return S.co === 'HOT'; }, get alpha() { return S.co === 'HOT' && S.wk === 'ציר הזנה'; }, get ph() { return this.alpha ? 'אנגלית, ספרות ומקף' : this.dash ? 'ניתן להזין גם מקף (-)' : ''; } }] })] },
   { title: 'תמונות', fields: PH(isUni() && S.wk === 'ציר הזנה' ? [...CL_PH, 'צילום מדבקת מספר UNIGAEA'] : CL_PH) },
@@ -3055,22 +3058,23 @@ function waSummary(out, gps) {
     if (p) L.push('מיקום ארונית: ' + p);
   }
   const ct = g(/^סוג קלוז׳ר$/);
-  const loc = ct ? out.find(l => /^מספר (גוב|עמוד|פילר|פעמון)$/.test(l[0])) : null;   // בארונית 'מספר עמוד' הוא מיקום הארונית, לא קלוז׳ר
+  const loc = ct ? out.find(l => /^מספר (גוב|עמוד|פילר|פעמון|קלוז׳ר \(הוט\))$/.test(l[0])) : null;   // בארונית 'מספר עמוד' הוא מיקום הארונית, לא קלוז׳ר
   const cls = out.filter(l => /^קלוז׳ר \d+$/.test(l[0])).map(l => ((l[1] || '').match(/מספר קלוז׳ר: ([^·]+)/) || [])[1]).filter(Boolean).map(x => x.trim());
-  if (ct || loc || cls.length) L.push('קלוז׳ר' + (ct ? ' (' + ct + ')' : '') + (loc ? ': ' + loc[0].replace('מספר ', '') + ' ' + loc[1] : '') + (cls.length ? ': ' + cls.join(', ') : ''));
+  if (ct || loc || cls.length) L.push('קלוז׳ר' + (ct ? ' (' + ct + ')' : '') + (loc ? ': ' + locTxt(loc) : '') + (cls.length ? ': ' + cls.join(', ') : ''));
   const act = out.filter(l => /הפעלה/.test(l[0]) && /^(כולל|לא כולל)/.test(l[1]) && !/^צילום|תמונ/.test(l[0]));
   if (act.length) L.push('הפעלה: ' + act.map(l => (act.length > 1 ? l[0].replace(/\s*–?\s*הפעלה$/, '').trim() + ' ' : '') + l[1]).join(', ') + (cab && act.some(l => /^כולל/.test(l[1])) ? ' (ארונית ' + cab + ')' : ''));
   if (gps && gps.latitude != null) { const c = gps.latitude.toFixed(6) + ', ' + gps.longitude.toFixed(6); L.push('מיקום: https://www.google.com/maps?q=' + c.replace(' ', '')); L.push('נ.צ: ' + c); }
   return L.join('\n');
 }
+const locTxt = l => (l[0] === HOT_CL_LBL ? 'הוט ' : l[0].replace('מספר ', '') + ' ') + l[1];
 // שם קובץ ה-PDF כולל את הפרטים העיקריים – וואטסאפ מחפש גם בשמות קבצים
 function waName(out, fallback) {
   const g = re => (out.find(l => re.test(l[0])) || [])[1];
-  const hn = g(/^מספר בית$/), loc = out.find(l => /^מספר (גוב|עמוד|פילר|פעמון)$/.test(l[0])), cab = g(/^מספר ארונית$/);
+  const hn = g(/^מספר בית$/), loc = out.find(l => /^מספר (גוב|עמוד|פילר|פעמון|קלוז׳ר \(הוט\))$/.test(l[0])), cab = g(/^מספר ארונית$/);
   const cls = out.filter(l => /^קלוז׳ר \d+$/.test(l[0])).map(l => ((l[1] || '').match(/מספר קלוז׳ר: ([^·]+)/) || [])[1]).filter(Boolean).map(x => x.trim());
   const act = out.some(l => /הפעלה/.test(l[0]) && /^כולל/.test(l[1]) && !/^צילום|תמונ/.test(l[0]));
   const parts = [g(/^שם פרויקט(\/מפה)?$/), g(/^עיר$/), [g(/^כתובת$/), hn].filter(Boolean).join(' '),
-    cab ? 'ארונית ' + cab : '', loc ? loc[0].replace('מספר ', '') + ' ' + loc[1] : '', cls.length ? 'קלוז׳ר ' + cls.join(',') : '', act ? 'הפעלה' : '', g(/^תאריך ביצוע$/)]
+    cab ? 'ארונית ' + cab : '', loc ? locTxt(loc) : '', cls.length ? 'קלוז׳ר ' + cls.join(',') : '', act ? 'הפעלה' : '', g(/^תאריך ביצוע$/)]
     .map(x => String(x || '').trim()).filter(Boolean);
   const n = parts.join(' - ').replace(/"/g, '״').replace(/[^\u0590-\u05FFA-Za-z0-9 \-_.,()'׳״]/g, '').replace(/\s+/g, ' ').trim().slice(0, 80);
   return n || fallback;
