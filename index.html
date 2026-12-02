@@ -1750,10 +1750,10 @@ function fld(x, o) {
       const inp = h('input', {
         type: 'file', accept: 'image/*', style: 'display:none',
         ...(cap ? { capture: 'environment' } : { multiple: true }),   // גלריה: בחירת כמה תמונות בבת אחת
-        onchange: e => { [...e.target.files].forEach(fl => shrink(fl, d => { p.push(d); draw(); })); }
+        onchange: e => { [...e.target.files].forEach(fl => shrink(fl, d => { addPhoto(p, d, fl, cap, lab(x, o)); })); }
       });
       return h('div', { style: 'flex:1' }, inp,
-        h('button', { type: 'button', cls: 'btn ghost', onclick: () => inp.click() }, svgIcon(ic, 18), txt)
+        h('button', { type: 'button', cls: 'btn ghost', onclick: () => { if (cap) { try { camPos = getGPSLocation(); } catch (e) { camPos = null; } } inp.click(); } }, svgIcon(ic, 18), txt)
       );
     };
     b = h('div', {},
@@ -2084,6 +2084,122 @@ async function uploadReportPhotos(reportId, ph, supabaseBaseUrl, anonKey) {
 }
 
 let savePromise = null;
+/* ===== בדיקות תמונה ומיקום: מיקום מהצילום, תמונה ישנה, תמונה כפולה, מזהי כפילות לאתר ===== */
+// קריאת תאריך הצילום ומיקום ה-GPS מתוך קובץ JPEG (EXIF). מחזיר null אם אין מידע – לא מכשיל שום דבר
+async function readExif(file) {
+  try {
+    const buf = await file.slice(0, 262144).arrayBuffer();
+    const v = new DataView(buf);
+    if (v.byteLength < 4 || v.getUint16(0) !== 0xFFD8) return null;
+    let o = 2;
+    while (o + 4 < v.byteLength) {
+      if (v.getUint8(o) !== 0xFF) return null;
+      const mk = v.getUint8(o + 1), len = v.getUint16(o + 2);
+      if (mk === 0xE1 && v.getUint32(o + 4) === 0x45786966) return parseTiff(v, o + 10);
+      if (mk === 0xDA) return null;
+      o += 2 + len;
+    }
+  } catch (e) {}
+  return null;
+}
+function parseTiff(v, t) {
+  const le = v.getUint16(t) === 0x4949;
+  const u16 = p => v.getUint16(p, le), u32 = p => v.getUint32(p, le);
+  const ifd = p => { const m = {}; const n = u16(p); for (let i = 0; i < n; i++) { const e = p + 2 + i * 12; m[u16(e)] = e; } return m; };
+  const str = e => { const c = u32(e + 4), p = c > 4 ? t + u32(e + 8) : e + 8; let s = ''; for (let i = 0; i < c - 1 && p + i < v.byteLength; i++) s += String.fromCharCode(v.getUint8(p + i)); return s; };
+  const rat3 = e => { const p = t + u32(e + 8); const r = k => { const d = u32(p + k * 8 + 4); return d ? u32(p + k * 8) / d : 0; }; return r(0) + r(1) / 60 + r(2) / 3600; };
+  const out = {};
+  const i0 = ifd(t + u32(t + 4));
+  if (i0[0x8769]) {
+    const ex = ifd(t + u32(i0[0x8769] + 8));
+    const ds = ex[0x9003] ? str(ex[0x9003]) : i0[0x0132] ? str(i0[0x0132]) : '';
+    const m = /^(\d{4}):(\d{2}):(\d{2}) (\d{2}):(\d{2})/.exec(ds);
+    if (m) out.at = new Date(+m[1], +m[2] - 1, +m[3], +m[4], +m[5]).getTime();
+  }
+  if (i0[0x8825]) {
+    const g = ifd(t + u32(i0[0x8825] + 8));
+    if (g[2] && g[4]) {
+      let lat = rat3(g[2]), lon = rat3(g[4]);
+      if (g[1] && str(g[1]) === 'S') lat = -lat;
+      if (g[3] && str(g[3]) === 'W') lon = -lon;
+      if (lat && lon && Math.abs(lat) <= 90 && Math.abs(lon) <= 180) { out.lat = lat; out.lon = lon; }
+    }
+  }
+  return out.at || out.lat ? out : null;
+}
+
+const dayStr = ms => new Date(ms).toLocaleDateString('sv-SE');
+const phHashes = new Map();   // מטמון: תמונה → טביעה (חוסך חישוב חוזר)
+const phHash = d => { let h = phHashes.get(d); if (!h) { h = strHash(d); phHashes.set(d, h); } return h; };
+let camPos = null;            // מיקום שנלקח ברגע לחיצה על "צילום"
+
+// הוספת תמונה: דוחה תמונה שכבר צורפה, שומר מתי ואיפה צולמה, ומזהיר אם לא צולמה בתאריך הביצוע
+async function addPhoto(p, d, file, cam, label) {
+  const h = phHash(d);
+  const dup = Object.keys(S).some(k => k.startsWith('ph:') && Array.isArray(S[k]) && S[k].some(x => phHash(x) === h));
+  if (dup) { toast('התמונה הזו כבר צורפה לדיווח – לא ניתן לצרף אותה שוב'); return; }
+  p.push(d); draw();
+  const meta = { src: cam ? 'cam' : 'gal' };
+  try {
+    if (cam) {
+      meta.at = Date.now();
+      const g = camPos ? await camPos : null;
+      if (g) { meta.lat = g.latitude; meta.lon = g.longitude; meta.acc = g.accuracy; }
+    } else {
+      const ex = await readExif(file);
+      if (ex) Object.assign(meta, ex);
+      const lm = file && file.lastModified;
+      if (!meta.at && lm && Date.now() - lm > 120000) meta.at = lm;   // תאריך הקובץ – רק אם הוא לא "עכשיו"
+    }
+  } catch (e) {}
+  S._phm = S._phm || {};
+  S._phm[h] = meta;
+  sd();
+  if (meta.at && S.date && dayStr(meta.at) !== S.date)
+    setTimeout(() => toast('שים לב: התמונה "' + label + '" צולמה ב-' + fdt(meta.at).slice(0, 10) + ', לא בתאריך הביצוע. היא תסומן לבדיקה'), 400);
+}
+
+// סיכום התמונות שבדיווח: מיקום מהצילום + תמונות שלא צולמו בתאריך הביצוע
+function photoCheck(ph, st = S) {
+  const all = st._phm || {}, res = { cam: 0, gal: 0, old: [] };
+  let best = null, ex = null;
+  ph.forEach(([label, arr]) => arr.forEach(d => {
+    const m = all[phHash(d)];
+    if (!m) return;
+    m.src === 'cam' ? res.cam++ : res.gal++;
+    if (m.at && st.date && dayStr(m.at) !== st.date) res.old.push(label + ' (' + fdt(m.at).slice(0, 10) + ')');
+    if (m.lat != null) {
+      if (m.src === 'cam' && (!best || (m.acc || 9999) < (best.acc || 9999))) best = m;
+      if (m.src === 'gal' && !ex) ex = m;
+    }
+  }));
+  const g = best || ex;
+  res.gps = g ? { latitude: g.lat, longitude: g.lon, accuracy: g.acc || null, source: best ? 'camera' : 'exif' } : null;
+  return res;
+}
+
+// מזהים לזיהוי כפילות באתר: חברה + סוג עבודה + מה בוצע + שם השדה + המספר
+function dupKeys(st = S) {
+  const keys = new Set(), wk = [st.co, st.wk, st.ks || st.sub || ''].join('|');
+  const norm = v => String(v || '').toUpperCase().replace(/[\s\-–־]/g, '').replace(/^0+(?=\d)/, '');
+  const ID = ['locNum', 'cab', 'fCab'];
+  const ROWS = ['cls', 'cabs', 'cls2'];
+  const origS = { ...S };
+  if (st !== S) { Object.keys(S).forEach(k => delete S[k]); Object.assign(S, st); }
+  try {
+    steps().flatMap(s => s.fields).forEach(x => {
+      if (!vis(x, S)) return;
+      if (ID.includes(x.k) && norm(S[x.k])) keys.add(wk + '|' + lab(x, S) + '|' + norm(S[x.k]));
+      if (ROWS.includes(x.k)) (S[x.k] || []).slice(0, S[x.n] || 0).forEach(r => {
+        const c = x.cols.find(c => c.k === 'n');
+        if (c && vis(c, r) && norm(r.n)) keys.add(wk + '|' + x.l + '|' + lab(c, r) + '|' + norm(r.n));
+      });
+    });
+  } catch (e) {}
+  if (st !== S) { Object.keys(S).forEach(k => delete S[k]); Object.assign(S, origS); }
+  return [...keys];
+}
+
 function saveWorkRecord(out, ph) {
   if (savePromise) return savePromise;                       // לחיצות כפולות – מחכים לשמירה שכבר רצה
   savePromise = _saveWorkRecord(out, ph).finally(() => { savePromise = null; });
@@ -2103,8 +2219,11 @@ async function _saveWorkRecord(out, ph) {
   const prev = existingIdx >= 0 ? savedWorks[existingIdx] : null;
   const unchanged = !!(prev && prev.sig === sig && prev.sent);   // כבר נשלח ולא השתנה – לא שולחים שוב
   let sent = unchanged;
-  const gps = unchanged ? (prev.gps || null) : await getGPSLocation();
+  const pchk = photoCheck(ph), dupk = dupKeys();
+  let gps = unchanged ? (prev.gps || null) : pchk.gps;   // עדיפות: מיקום מצילום באפליקציה, אחר כך מיקום מתוך התמונה
+  if (!gps && !unchanged) { const g = await getGPSLocation(); gps = g ? Object.assign(g, { source: 'save' }) : null; }   // אחרת – מיקום ברגע השמירה (לא מאומת)
   LAST_GPS = gps;
+  delete pchk.gps;
 
   if (!unchanged) try {
     const SUPABASE_BASE_URL = 'https://oisozmbfaebtqicleufm.supabase.co';
@@ -2136,7 +2255,7 @@ async function _saveWorkRecord(out, ph) {
       body: JSON.stringify(body)
     });
 
-    const detailsPayload = Object.assign({}, extraPayload, { details: { lines: out.map(l => [l[0], l[1]]), gps: gps || null } });
+    const detailsPayload = Object.assign({}, extraPayload, { details: { lines: out.map(l => [l[0], l[1]]), gps: gps || null, pchk, dupk } });
 
     let supResponse = await postReport(detailsPayload);
     if (!supResponse.ok) {
@@ -2161,7 +2280,7 @@ async function _saveWorkRecord(out, ph) {
 
   const record = {
     id, createdAt, updatedAt: nowStr, ts: Date.now(),
-    data: JSON.parse(JSON.stringify(S)), lines: out, photoCount, gps, sig, sent,
+    data: JSON.parse(JSON.stringify(S)), lines: out, photoCount, gps, pchk, dupk, sig, sent,
     meta: {
       contractor: S.contractor || '', date: S.date || '',
       project: S.project || 'עבודה ללא שם', city: S.city || '',
@@ -2222,7 +2341,7 @@ async function sendPendingWorks(manual) {
         const d = w.data;
         const base = { report_id: w.id, contractor_name: d.contractor || null, date: d.date || null, project: d.project || null };
         const extra = Object.assign({}, base, { city: d.city || null, address: d.address || null, company: d.co || null, photos: JSON.stringify(up) });
-        const full = Object.assign({}, extra, { details: { lines: out.map(l => [l[0], l[1]]), gps: w.gps || null } });
+        const full = Object.assign({}, extra, { details: { lines: out.map(l => [l[0], l[1]]), gps: w.gps || null, pchk: w.pchk || (() => { try { const c = photoCheck(ph, d); delete c.gps; return c; } catch (e) { return null; } })(), dupk: w.dupk || (() => { try { return dupKeys(d); } catch (e) { return []; } })() } });
         const post = body => sbFetch(BASE + '/rest/v1/reports', { method: 'POST', headers: { 'Content-Type': 'application/json', 'Prefer': 'return=minimal' }, body: JSON.stringify(body) });
         let r = await post(full);
         if (r.status === 409) {   // כבר קיימת שורה (שליחה חלקית קודמת) – מעדכנים אותה
@@ -2494,6 +2613,7 @@ function savedWorkDetail(w) {
     if (!w.data) { toast('לא ניתן לשכפל רשומה זו'); return; }
     const copy = JSON.parse(JSON.stringify(w.data));
     Object.keys(copy).forEach(k => { if (k.startsWith('ph:')) delete copy[k]; });
+    delete copy._phm;
     copy.date = new Date().toLocaleDateString('sv-SE');
     Object.keys(S).forEach(k => delete S[k]);
     Object.assign(S, copy);
