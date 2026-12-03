@@ -1200,6 +1200,8 @@ input[type=date]::-webkit-datetime-edit { direction: ltr; unicode-bidi: isolate;
 
 <script>
 /* ---- תאריכים: תמיד משמאל לימין (26/11/2026 09:47), גם בתוך טקסט בעברית ---- */
+/* מספר גרסה – מתעדכן בכל העלאה. מוצג בתחתית דף הבית ונשלח עם כל דיווח (כדי לדעת איזו גרסה שלחה אותו) */
+const APP_VER = '2026.12.04-1';
 function fdt(v) { const d = v instanceof Date ? v : new Date(v); if (isNaN(d)) return String(v == null ? '' : v); const q = n => String(n).padStart(2, '0'); return q(d.getDate()) + '/' + q(d.getMonth() + 1) + '/' + d.getFullYear() + ' ' + q(d.getHours()) + ':' + q(d.getMinutes()); }
 function lrm(t) { return '\u200E' + t + '\u200E'; }
 /* מזהה דיווח חדש: מספר + שנה (למשל 48271-26; בשנת 2027 יסתיים ב-27-). דיווחים קיימים שומרים את המזהה שלהם. */
@@ -2351,7 +2353,7 @@ const strHash = t => { let a = 5381, b = 52711; for (let k = 0; k < t.length; k+
 /* נתוני הדיווח עצמם (מה נבחר בכל שדה) – נשלחים לאתר בנוסף לטקסט, כדי שהחיוב לא יהיה תלוי בניסוח הכותרות.
    בלי תמונות. אם משהו נכשל – פשוט לא נשלח, והדיווח ממשיך כרגיל. */
 function rawOf(st) {
-  try { return lines(st || S).raw || null; } catch (e) { return null; }
+  try { const r = lines(st || S).raw || null; if (r) r.appv = APP_VER; return r; } catch (e) { return null; }
 }
 async function _saveWorkRecord(out, ph) {
   const nowStr = fdt(new Date());
@@ -3133,7 +3135,8 @@ const draw = (preserveFocus = false) => {
       pushRow(),
       ...savedWorksSection(),
       backupRow(),
-      accountRow()
+      accountRow(),
+      h('div', { cls: 'sub-muted', style: 'text-align:center;margin:12px 0 4px;font-size:12px;opacity:.7' }, 'גרסה ' + lrm(APP_VER))
     ];
   } else if (i >= st.length) {
     el = summary();
