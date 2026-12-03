@@ -3171,6 +3171,8 @@ function docsOf(out, ph) {
   const hasCab = out.some(l => l[2] === 'cab') || ph.some(p => p[2] === 'cab');
   if (!(hasAct && hasCab)) return [{ name: '', label: '', title: 'דוח ביצוע עבודה', out, ph }];
   const pick = g => ({ out: out.filter(l => l[2] === 'gen' || l[2] === 'both' || l[2] === g), ph: ph.filter(p => p[2] === 'gen' || p[2] === 'both' || p[2] === g) });
+  // הפעלה בלבד: רק PDF הפעלה – בלי PDF ארון בכלל (בהקמות נשארים שני PDF נפרדים)
+  if (out.some(l => l[0] === 'סוג עבודה' && (l[1] === WK_ACT || l[1] === 'הפעלות'))) return [{ name: 'הפעלה', label: 'PDF הפעלה', title: 'דוח ביצוע עבודה – הפעלה', ...pick('act') }];
   return [
     { name: 'ארון', label: 'PDF ארון', title: 'דוח ביצוע עבודה – ארון', ...pick('cab') },
     { name: 'הפעלה', label: 'PDF הפעלה', title: 'דוח ביצוע עבודה – הפעלה', ...pick('act') }
@@ -3257,12 +3259,9 @@ function pdfSet(out, ph, base, gpsFn) {
     if (handle) { await writeHandle(handle, b); toast('הקובץ נשמר'); } else dl(b, d.fn);
   };
   const many = docs.length > 1;
-  // הפעלה בלבד: משתפים רק את PDF ההפעלה (בלי כפתור שיתוף ארון)
-  const actOnly = out.some(l => l[0] === 'סוג עבודה' && (l[1] === WK_ACT || l[1] === 'הפעלות'));
-  const shareIdx = docs.map((d, k) => k).filter(k => !(many && actOnly && docs[k].name === 'ארון'));
   const btns = (okFirst, beforeSave) => [
-    ...(many ? shareIdx.map((k, i) => { const d = docs[k]; return h('button', { cls: 'btn' + (okFirst && i === 0 ? ' ok' : ''), onclick: e => busy(e, async () => { if (beforeSave) await beforeSave(); await share('דוח ביצוע עבודה – ' + d.name, [k]); }) }, svgIcon(ICONS.share, 19), 'שיתוף ' + d.label); }) :
-      [h('button', { cls: 'btn' + (okFirst ? ' ok' : ''), onclick: e => busy(e, async () => { if (beforeSave) await beforeSave(); await share('דוח ביצוע עבודה'); }) }, svgIcon(ICONS.share, 19), 'שיתוף PDF (עם תמונות)')]),
+    ...(many ? docs.map((d, k) => h('button', { cls: 'btn' + (okFirst && k === 0 ? ' ok' : ''), onclick: e => busy(e, async () => { if (beforeSave) await beforeSave(); await share('דוח ביצוע עבודה – ' + d.name, [k]); }) }, svgIcon(ICONS.share, 19), 'שיתוף ' + d.label)) :
+      [h('button', { cls: 'btn' + (okFirst ? ' ok' : ''), onclick: e => busy(e, async () => { if (beforeSave) await beforeSave(); await share('דוח ביצוע עבודה'); }) }, svgIcon(ICONS.share, 19), docs[0].label ? 'שיתוף ' + docs[0].label : 'שיתוף PDF (עם תמונות)')]),
     h('button', { cls: 'btn' + (okFirst ? '' : ' sec'), onclick: e => busy(e, async () => { if (beforeSave) await beforeSave(); await download(); }) }, svgIcon(ICONS.dl, 19), many ? 'הורדת PDF ארון + PDF הפעלה' : 'הורדת PDF למכשיר'),
     ...(canPick ? docs.map(d => h('button', { cls: 'btn sec', onclick: e => busy(e, async () => { const hnd = await pickHandle(d.fn, 'application/pdf', 'pdf'); if (beforeSave) await beforeSave(); const b = await d.p; if (hnd) { await writeHandle(hnd, b); toast('הקובץ נשמר'); } else dl(b, d.fn); }) }, svgIcon(ICONS.folder, 19), d.label ? 'שמירה בשם… ' + d.label : 'שמירה בשם… (בחירת נתיב)')) : []),,
     ...(/Android/i.test(navigator.userAgent) ? [copyBtn()] : [])
