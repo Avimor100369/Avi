@@ -1551,6 +1551,8 @@ function cityOk(st) {
   return true;
 }
 
+setTimeout(() => { try { stIndex(); } catch (e) {} }, 1200);   // טוען את רשימת היישובים המלאה ברקע (נשמרת גם לעבודה בלי קליטה)
+
 /* ===== תיבת הצעות (עובדת בכל דפדפן, גם בתוך וואטסאפ): יישובים מרשימה מקומית, כתובות מ-OpenStreetMap ===== */
 (function () {
   const st = document.createElement('style');
@@ -1564,16 +1566,19 @@ let stIdxP = null; const stCityP = {};
 function stIndex() {
   if (!stIdxP) stIdxP = fetch('./streets/index.json').then(r => r.ok ? r.json() : null).then(j => {
     if (!j) { stIdxP = null; return null; }
-    const m = new Map(); Object.keys(j).forEach(c => m.set(normCity(c), j[c])); return m;
+    const m = new Map(); Object.keys(j).forEach(c => m.set(normCity(c), j[c]));
+    try { addCities(Object.keys(j)); } catch (e) {}          // כל היישובים מהמרשם הרשמי נכנסים גם לרשימת היישובים
+    return m;
   }).catch(() => { stIdxP = null; return null; });
   return stIdxP;
 }
 async function cityStreets(city) {
   const c = normCity(city); if (!c) return null;
   const m = await stIndex(); if (!m) return null;
+  const AL = { 'תל אביב': 'תל אביב יפו', 'יפו': 'תל אביב יפו', 'נצרת עילית': 'נוף הגליל', 'יקנעם': 'יקנעם עילית', 'מודיעין': 'מודיעין מכבים רעות', 'יהוד': 'יהוד מונוסון', 'כוכב יאיר': 'כוכב יאיר צור יגאל', 'צור יגאל': 'כוכב יאיר צור יגאל', 'מכבים': 'מודיעין מכבים רעות', 'רעות': 'מודיעין מכבים רעות' };
   let id = m.get(c);
-  if (id == null) { for (const [k, v] of m) if (k.startsWith(c + ' ') || k.split(' ').join(' ') === c) { id = v; break; } }   // "תל אביב" → "תל אביב יפו"
-  if (id == null && (c === 'יפו')) id = m.get('תל אביב יפו');
+  if (id == null && AL[c]) id = m.get(AL[c]);
+  if (id == null) { let best = null; for (const [k, v] of m) if (k.startsWith(c + ' ') && (!best || k.length < best[0].length)) best = [k, v]; if (best) id = best[1]; }
   if (id == null) return null;
   if (!stCityP[id]) stCityP[id] = fetch('./streets/' + id + '.json').then(r => r.ok ? r.json() : null).catch(() => null).then(a => { if (!a) delete stCityP[id]; return a; });
   return stCityP[id];
