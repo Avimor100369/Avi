@@ -1558,6 +1558,37 @@ function cityOk(st) {
     '.sg-it{display:block;width:100%;text-align:right;padding:13px 14px;font-size:16px;background:none;border:0;border-bottom:1px solid var(--sep,rgba(0,0,0,.08));color:var(--tx,#000);font-family:inherit;cursor:pointer}.sg-it:last-child{border-bottom:0}.sg-it:active{background:var(--ac-soft,rgba(0,122,255,.12))}.sg-hint{padding:10px 14px;font-size:13px;color:var(--tx2,#8E8E93)}';
   document.head.append(st);
 })();
+/* ===== רחובות: מאגר רשמי לפי יישוב (מרשם הרחובות, קבצים בתיקיית streets) – חיפוש לפי האותיות שהוקלדו ===== */
+const stNorm = t => String(t || '').replace(/[׳'’`"״]/g, '').replace(/[-–—־]/g, ' ').replace(/\s+/g, ' ').trim();
+let stIdxP = null; const stCityP = {};
+function stIndex() {
+  if (!stIdxP) stIdxP = fetch('./streets/index.json').then(r => r.ok ? r.json() : null).then(j => {
+    if (!j) { stIdxP = null; return null; }
+    const m = new Map(); Object.keys(j).forEach(c => m.set(normCity(c), j[c])); return m;
+  }).catch(() => { stIdxP = null; return null; });
+  return stIdxP;
+}
+async function cityStreets(city) {
+  const c = normCity(city); if (!c) return null;
+  const m = await stIndex(); if (!m) return null;
+  let id = m.get(c);
+  if (id == null) { for (const [k, v] of m) if (k.startsWith(c + ' ') || k.split(' ').join(' ') === c) { id = v; break; } }   // "תל אביב" → "תל אביב יפו"
+  if (id == null && (c === 'יפו')) id = m.get('תל אביב יפו');
+  if (id == null) return null;
+  if (!stCityP[id]) stCityP[id] = fetch('./streets/' + id + '.json').then(r => r.ok ? r.json() : null).catch(() => null).then(a => { if (!a) delete stCityP[id]; return a; });
+  return stCityP[id];
+}
+function matchStreets(list, q) {
+  const n = stNorm(q); if (!n) return [];
+  const a = [], b = [], c = [];
+  for (const st of list) {
+    const x = stNorm(st);
+    if (x.startsWith(n)) a.push(st);
+    else if (x.split(' ').some(w => w.startsWith(n)) || x.includes(' ' + n)) b.push(st);
+    else if (x.includes(n)) c.push(st);
+  }
+  return [...a, ...b, ...c];
+}
 const addrCache = {};
 let addrPicked = '', addrOkVal = '', addrSvcOk = false;   // כתובת שנבחרה מההצעות / אושרה ידנית / האם שירות ההצעות עובד
 async function fetchAddr(q) {
@@ -1596,12 +1627,24 @@ function suggestBox(ip, x, o, fv) {
     } else {
       if (t.length < 2) { hide(); return; }
       const my = ++tok;
-      tm = setTimeout(async () => {
-        try {
-          const items = await fetchAddr((S.city ? S.city + ' ' : '') + t);
-          if (my === tok && document.activeElement === ip) render(items.slice(0, 8), items.length ? '' : 'לא נמצאו הצעות – אפשר להמשיך להקליד ידנית');
-        } catch (e) { hide(); }
-      }, 450);
+      const num = (t.match(/\s(\d+[א-ת]?)\s*$/) || [])[1] || '', q = num ? t.slice(0, t.length - t.match(/\s\d+[א-ת]?\s*$/)[0].length) : t;
+      (async () => {
+        const list = await cityStreets(S.city);          // מאגר רשמי של היישוב (עובד גם בלי קליטה אחרי טעינה ראשונה)
+        if (my !== tok || document.activeElement !== ip) return;
+        if (list && list.length) {
+          addrSvcOk = true;
+          const items = matchStreets(list, q).slice(0, 12).map(v => num ? v + ' ' + num : v);
+          render(items, items.length ? '' : 'הרחוב לא נמצא במאגר של ' + S.city.trim() + ' – אפשר להמשיך להקליד ידנית');
+          return;
+        }
+        tm = setTimeout(async () => {                      // אין מאגר ליישוב הזה – מפה פתוחה, רק תוצאות שמתאימות למה שהוקלד
+          try {
+            const n = stNorm(q);
+            const items = (await fetchAddr((S.city ? S.city + ' ' : '') + t)).filter(v => stNorm(v).split(' ').some(w => w.startsWith(n.split(' ')[0])));
+            if (my === tok && document.activeElement === ip) render(items.slice(0, 8), items.length ? '' : 'לא נמצאו הצעות – אפשר להמשיך להקליד ידנית');
+          } catch (e) { hide(); }
+        }, 450);
+      })();
     }
   };
   ip.addEventListener('input', upd);
