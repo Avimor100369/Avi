@@ -1953,32 +1953,42 @@ function fld(x, o) {
 }
 
 function lines(stateObj = S) {
-  const out = [], ph = [];
+  const out = [], ph = [], raw = { v: 2 };   // raw = מה שנבחר בשדות הגלויים בלבד (בלי תמונות) – נשלח לאתר לחישוב החיוב
   const origS = { ...S };
   if (stateObj !== S) {
     Object.keys(S).forEach(k => delete S[k]);
     Object.assign(S, stateObj);
   }
+  // התנאים של השדות (מה מוצג, איזו כותרת) נקראים מ-S, ולכן S נשאר מוחלף עד סוף הבנייה ומוחזר רק בסוף.
+  // בעבר S הוחזר מוקדם: שליחה אוטומטית / צפייה בעבודה שמורה מדף הבית יצרו פרטים ותמונות חסרים.
+  try {
   const activeSteps = steps();
-  if (stateObj !== S) {
-    Object.keys(S).forEach(k => delete S[k]);
-    Object.assign(S, origS);
-  }
 
   // קבוצת מסמך לכל שורה: gen = פרטים כלליים (בשני ה-PDF), cab = ארון, act = הפעלה, both = בשניהם
   const gmap = new Map();
   activeSteps.forEach((s, si) => s.fields.forEach(x => gmap.set(x, x.grp || (si < 3 ? 'gen' : 'cab'))));
   (function w(fs, o) {
     for (const x of fs) {
-      if (!vis(x, o) || x.t === 'count') continue;
+      if (!vis(x, o)) continue;
       const v = o[x.k], g = gmap.get(x) || 'cab';
+      try {
+        if (x.t === 'rows') raw[x.k] = (v || []).slice(0, stateObj[x.n] || 0).map(r => { const q = {}; x.cols.forEach(c => { if (vis(c, r) && r[c.k]) q[c.k] = r[c.k]; }); return q; });
+        else if (x.t !== 'photo' && v != null && v !== '' && !(Array.isArray(v) && !v.length)) raw[x.k] = JSON.parse(JSON.stringify(v));
+      } catch (e) {}
+      if (x.t === 'count') continue;
       if (x.t === 'rows') (v || []).slice(0, stateObj[x.n] || 0).forEach((r, j) => out.push([x.l + ' ' + (j + 1), x.cols.filter(c => vis(c, r) && r[c.k]).map(c => lab(c, r) + ': ' + r[c.k]).join(' · '), g]));
       else if (x.t === 'photo') { if (v && v.length) { out.push([lab(x, o), v.length + ' תמונות', g]); ph.push([lab(x, o), v, g]); } }
       else if (x.t === 'multi') { if (v && v.length) out.push([lab(x, o), v.join(', '), g]); }
       else if (v) out.push([lab(x, o), v, g]);
     }
   })(activeSteps.flatMap(s => s.fields), stateObj);
-  return { out, ph };
+  return { out, ph, raw };
+  } finally {
+    if (stateObj !== S) {
+      Object.keys(S).forEach(k => delete S[k]);
+      Object.assign(S, origS);
+    }
+  }
 }
 
 /* ===== התחברות משתמש (Supabase Auth) + שליחה עם הרשאת המשתמש ===== */
@@ -2341,16 +2351,7 @@ const strHash = t => { let a = 5381, b = 52711; for (let k = 0; k < t.length; k+
 /* נתוני הדיווח עצמם (מה נבחר בכל שדה) – נשלחים לאתר בנוסף לטקסט, כדי שהחיוב לא יהיה תלוי בניסוח הכותרות.
    בלי תמונות. אם משהו נכשל – פשוט לא נשלח, והדיווח ממשיך כרגיל. */
 function rawOf(st) {
-  try {
-    const o = { v: 1 };
-    Object.keys(st || {}).forEach(k => {
-      if (/^ph:/.test(k)) return;
-      const v = st[k];
-      if (typeof v === 'string' && (v.startsWith('data:') || v.length > 2000)) return;
-      o[k] = v;
-    });
-    return JSON.parse(JSON.stringify(o));
-  } catch (e) { return null; }
+  try { return lines(st || S).raw || null; } catch (e) { return null; }
 }
 async function _saveWorkRecord(out, ph) {
   const nowStr = fdt(new Date());

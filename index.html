@@ -1912,11 +1912,10 @@ function lines(stateObj = S) {
     Object.keys(S).forEach(k => delete S[k]);
     Object.assign(S, stateObj);
   }
+  // התנאים של השדות (מה מוצג, איזו כותרת) נקראים מ-S, ולכן S נשאר מוחלף עד סוף הבנייה ומוחזר רק בסוף.
+  // בעבר S הוחזר מוקדם: שליחה אוטומטית / צפייה בעבודה שמורה מדף הבית יצרו פרטים ותמונות חסרים.
+  try {
   const activeSteps = steps();
-  if (stateObj !== S) {
-    Object.keys(S).forEach(k => delete S[k]);
-    Object.assign(S, origS);
-  }
 
   // קבוצת מסמך לכל שורה: gen = פרטים כלליים (בשני ה-PDF), cab = ארון, act = הפעלה, both = בשניהם
   const gmap = new Map();
@@ -1932,6 +1931,12 @@ function lines(stateObj = S) {
     }
   })(activeSteps.flatMap(s => s.fields), stateObj);
   return { out, ph };
+  } finally {
+    if (stateObj !== S) {
+      Object.keys(S).forEach(k => delete S[k]);
+      Object.assign(S, origS);
+    }
+  }
 }
 
 /* ===== התחברות משתמש (Supabase Auth) + שליחה עם הרשאת המשתמש ===== */
