@@ -2338,6 +2338,20 @@ function saveWorkRecord(out, ph) {
 }
 const strHash = t => { let a = 5381, b = 52711; for (let k = 0; k < t.length; k++) { const c = t.charCodeAt(k); a = (a * 33) ^ c; b = (b * 33) ^ c; } return (a >>> 0).toString(36) + (b >>> 0).toString(36) + t.length; };
 
+/* נתוני הדיווח עצמם (מה נבחר בכל שדה) – נשלחים לאתר בנוסף לטקסט, כדי שהחיוב לא יהיה תלוי בניסוח הכותרות.
+   בלי תמונות. אם משהו נכשל – פשוט לא נשלח, והדיווח ממשיך כרגיל. */
+function rawOf(st) {
+  try {
+    const o = { v: 1 };
+    Object.keys(st || {}).forEach(k => {
+      if (/^ph:/.test(k)) return;
+      const v = st[k];
+      if (typeof v === 'string' && (v.startsWith('data:') || v.length > 2000)) return;
+      o[k] = v;
+    });
+    return JSON.parse(JSON.stringify(o));
+  } catch (e) { return null; }
+}
 async function _saveWorkRecord(out, ph) {
   const nowStr = fdt(new Date());
   const id = editingId || (saved && saved.id) || await freeReportId();
@@ -2386,7 +2400,7 @@ async function _saveWorkRecord(out, ph) {
       body: JSON.stringify(body)
     });
 
-    const detailsPayload = Object.assign({}, extraPayload, { details: { lines: out.map(l => [l[0], l[1]]), gps: gps || null, pchk, dupk, qa: qaFlags() } });
+    const detailsPayload = Object.assign({}, extraPayload, { details: { lines: out.map(l => [l[0], l[1]]), gps: gps || null, pchk, dupk, qa: qaFlags(), raw: rawOf(S) } });
 
     let supResponse = await postReport(detailsPayload);
     if (!supResponse.ok) {
@@ -2472,7 +2486,7 @@ async function sendPendingWorks(manual) {
         const d = w.data;
         const base = { report_id: w.id, contractor_name: d.contractor || null, date: d.date || null, project: d.project || null };
         const extra = Object.assign({}, base, { city: d.city || null, address: d.address || null, company: d.co || null, photos: JSON.stringify(up) });
-        const full = Object.assign({}, extra, { details: { lines: out.map(l => [l[0], l[1]]), gps: w.gps || null, pchk: w.pchk || (() => { try { const c = photoCheck(ph, d); delete c.gps; return c; } catch (e) { return null; } })(), dupk: w.dupk || (() => { try { return dupKeys(d); } catch (e) { return []; } })(), qa: (() => { try { return qaFlags(d); } catch (e) { return null; } })() } });
+        const full = Object.assign({}, extra, { details: { lines: out.map(l => [l[0], l[1]]), gps: w.gps || null, pchk: w.pchk || (() => { try { const c = photoCheck(ph, d); delete c.gps; return c; } catch (e) { return null; } })(), dupk: w.dupk || (() => { try { return dupKeys(d); } catch (e) { return []; } })(), qa: (() => { try { return qaFlags(d); } catch (e) { return null; } })(), raw: rawOf(d) } });
         const post = body => sbFetch(BASE + '/rest/v1/reports', { method: 'POST', headers: { 'Content-Type': 'application/json', 'Prefer': 'return=minimal' }, body: JSON.stringify(body) });
         let r = await post(full);
         if (r.status === 409) {   // כבר קיימת שורה (שליחה חלקית קודמת) – מעדכנים אותה
