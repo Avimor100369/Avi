@@ -1202,14 +1202,33 @@ input[type=date]::-webkit-datetime-edit { direction: ltr; unicode-bidi: isolate;
 /* ---- תאריכים: תמיד משמאל לימין (26/11/2026 09:47), גם בתוך טקסט בעברית ---- */
 function fdt(v) { const d = v instanceof Date ? v : new Date(v); if (isNaN(d)) return String(v == null ? '' : v); const q = n => String(n).padStart(2, '0'); return q(d.getDate()) + '/' + q(d.getMonth() + 1) + '/' + d.getFullYear() + ' ' + q(d.getHours()) + ':' + q(d.getMinutes()); }
 function lrm(t) { return '\u200E' + t + '\u200E'; }
-/* מזהה דיווח חדש: תאריך + מספר (למשל 261126-48271). דיווחים קיימים שומרים את המזהה שלהם. */
-function newReportId() {
-  const d = new Date(), q = n => String(n).padStart(2, '0'), base = q(d.getFullYear() % 100) + q(d.getMonth() + 1) + q(d.getDate());
-  for (let k = 0; k < 20; k++) {
-    const id = base + '-' + (10000 + Math.floor(Math.random() * 90000));
-    if (!savedWorks.some(w => w.id === id)) return id;
+/* מזהה דיווח חדש: מספר + שנה (למשל 48271-26; בשנת 2027 יסתיים ב-27-). דיווחים קיימים שומרים את המזהה שלהם. */
+function newReportId(avoid) {
+  const yy = String(new Date().getFullYear() % 100).padStart(2, '0');
+  for (let k = 0; k < 30; k++) {
+    const id = (10000 + Math.floor(Math.random() * 90000)) + '-' + yy;
+    if (!savedWorks.some(w => w.id === id) && !(avoid && avoid.includes(id))) return id;
   }
-  return base + '-' + Date.now().toString().slice(-6);
+  return Date.now().toString().slice(-7) + '-' + yy;
+}
+/* כשיש קליטה: מוודאים מול השרת שהמספר לא תפוס (אחרת מגרילים אחר). בלי קליטה / תשובה איטית – ממשיכים עם המספר שהוגרל */
+async function freeReportId() {
+  const tried = [];
+  let id = newReportId();
+  if (!navigator.onLine) return id;
+  for (let k = 0; k < 5; k++) {
+    try {
+      const r = await Promise.race([
+        sbFetch(SB_URL + '/rest/v1/reports?select=report_id&limit=1&report_id=eq.' + encodeURIComponent(id), { method: 'GET' }),
+        new Promise(res => setTimeout(() => res(null), 4000))
+      ]);
+      if (!r || !r.ok) return id;
+      const rows = await r.json();
+      if (!Array.isArray(rows) || !rows.length) return id;
+    } catch (e) { return id; }
+    tried.push(id); id = newReportId(tried);
+  }
+  return id;
 }
 function normDT(x) {
   x = String(x == null ? '' : x);
@@ -2226,7 +2245,7 @@ const strHash = t => { let a = 5381, b = 52711; for (let k = 0; k < t.length; k+
 
 async function _saveWorkRecord(out, ph) {
   const nowStr = fdt(new Date());
-  const id = editingId || (saved && saved.id) || newReportId();
+  const id = editingId || (saved && saved.id) || await freeReportId();
   editingId = id;   // המזהה נקבע מיד – שמירה חוזרת לא תיצור דיווח נוסף
   const existingIdx = savedWorks.findIndex(w => w.id === id);
   const createdAt = existingIdx >= 0 ? savedWorks[existingIdx].createdAt : nowStr;
