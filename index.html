@@ -2429,7 +2429,20 @@ async function sendPendingWorks(manual) {
         const post = body => sbFetch(BASE + '/rest/v1/reports', { method: 'POST', headers: { 'Content-Type': 'application/json', 'Prefer': 'return=minimal' }, body: JSON.stringify(body) });
         let r = await post(full);
         if (r.status === 409) {   // כבר קיימת שורה (שליחה חלקית קודמת) – מעדכנים אותה
-          r = await sbFetch(BASE + '/rest/v1/reports?report_id=eq.' + encodeURIComponent(w.id), { method: 'PATCH', headers: { 'Content-Type': 'application/json', 'Prefer': 'return=minimal' }, body: JSON.stringify({ photos: extra.photos, details: full.details }) });
+          // השרת לא מאפשר לקבלן PATCH רגיל (רק למנהל). בלי בדיקה – העדכון נחסם בשקט והעבודה סומנה כ"נשלחה" בלי תמונות.
+          // עכשיו: פונקציה מוגנת בשרת שמשלימה רק דיווח של הקבלן עצמו שעוד לא אושר; וסימון "נשלח" רק אם שורה באמת עודכנה.
+          let done = 0;
+          try {
+            const q = await sbFetch(BASE + '/rest/v1/rpc/contractor_complete_report', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ p_report_id: w.id, p_photos: extra.photos, p_details: JSON.stringify(full.details) }) });
+            if (q.ok) done = +(await q.json()) || 0;
+          } catch (e) {}
+          if (!done) {   // מנהל שמדווח מהאפליקציה, או שהפונקציה עוד לא הותקנה בשרת
+            try {
+              const q = await sbFetch(BASE + '/rest/v1/reports?report_id=eq.' + encodeURIComponent(w.id), { method: 'PATCH', headers: { 'Content-Type': 'application/json', 'Prefer': 'return=representation' }, body: JSON.stringify({ photos: extra.photos, details: full.details }) });
+              if (q.ok) { const rows = await q.json().catch(() => []); done = Array.isArray(rows) ? rows.length : 0; }
+            } catch (e) {}
+          }
+          r = { ok: done > 0, status: done > 0 ? 200 : 403 };
         } else if (!r.ok) {
           r = await post(extra);
           if (!r.ok) r = await post(base);
