@@ -1201,7 +1201,7 @@ input[type=date]::-webkit-datetime-edit { direction: ltr; unicode-bidi: isolate;
 <script>
 /* ---- תאריכים: תמיד משמאל לימין (26/11/2026 09:47), גם בתוך טקסט בעברית ---- */
 /* מספר גרסה – מתעדכן בכל העלאה. מוצג בתחתית דף הבית ונשלח עם כל דיווח (כדי לדעת איזו גרסה שלחה אותו) */
-const APP_VER = '2026.12.04-1';
+const APP_VER = '2026.12.04-2';
 function fdt(v) { const d = v instanceof Date ? v : new Date(v); if (isNaN(d)) return String(v == null ? '' : v); const q = n => String(n).padStart(2, '0'); return q(d.getDate()) + '/' + q(d.getMonth() + 1) + '/' + d.getFullYear() + ' ' + q(d.getHours()) + ':' + q(d.getMinutes()); }
 function lrm(t) { return '\u200E' + t + '\u200E'; }
 /* מזהה דיווח חדש: מספר + שנה (למשל 48271-26; בשנת 2027 יסתיים ב-27-). דיווחים קיימים שומרים את המזהה שלהם. */

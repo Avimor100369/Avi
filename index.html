@@ -1200,6 +1200,8 @@ input[type=date]::-webkit-datetime-edit { direction: ltr; unicode-bidi: isolate;
 
 <script>
 /* ---- תאריכים: תמיד משמאל לימין (26/11/2026 09:47), גם בתוך טקסט בעברית ---- */
+/* מספר גרסה – מתעדכן בכל העלאה. מוצג בתחתית דף הבית ונשלח עם כל דיווח (כדי לדעת איזו גרסה שלחה אותו) */
+const APP_VER = '2026.12.04-2';
 function fdt(v) { const d = v instanceof Date ? v : new Date(v); if (isNaN(d)) return String(v == null ? '' : v); const q = n => String(n).padStart(2, '0'); return q(d.getDate()) + '/' + q(d.getMonth() + 1) + '/' + d.getFullYear() + ' ' + q(d.getHours()) + ':' + q(d.getMinutes()); }
 function lrm(t) { return '\u200E' + t + '\u200E'; }
 /* מזהה דיווח חדש: מספר + שנה (למשל 48271-26; בשנת 2027 יסתיים ב-27-). דיווחים קיימים שומרים את המזהה שלהם. */
@@ -1365,8 +1367,56 @@ const PHG = (g, a, show, pre = '') => a.map(l => f('ph:' + g + ':' + l, 'photo',
 const isUni = () => S.co === 'UNIGAEA';
 // מספר ארונית: חובה רק בהוט; בשאר החברות אופציונלי (נקבע לפי החברה שנבחרה ברגע הבדיקה)
 // ב-HOT (שלא בתחזוקה) מותר להזין גם מקף (-) במספר הארונית; ב-HOT מותרת גם האות P (p/פ מומרות ל-P)
-const cabNum = (k, l, x = {}) => ({ ...f(k, 'num', l, x), get opt() { return S.co !== 'HOT'; }, get dash() { return S.co === 'HOT' && S.wk !== 'תחזוקה'; }, get pLet() { return S.co === 'HOT'; }, get ph() { return this.dash ? 'ספרות, האות P ומקף (-)' : this.pLet ? 'ספרות והאות P' : ''; } });
 const WK_ACT = 'הפעלה בלבד';
+/* ===== טבלת חוקים לפי חברה =====
+   כל ההבדלים בין החברות בטופס נמצאים כאן, במקום אחד.
+   BASE = איך זה עובד אצל כולם. בכל חברה רשומים רק החריגים שלה.
+   כדי לשנות משהו לחברה – משנים שורה כאן, בלי לחפש בתוך הקוד. */
+const CO_BASE = {
+  works: ['הקמות', 'תחזוקה', 'ציר הזנה', WK_ACT],      // סוגי עבודה במסך "סוג עבודה"
+  hideWorks: [],                                         // סוג עבודה מוסתר (מוצג רק אם כבר נבחר בדיווח ישן)
+  buildKinds: ['קלוז׳ר', 'ארונית', 'התקנת פנל'],         // "מה הוקם?"
+  mtSubs: ['תקלות', 'הרחבות', 'העתקות'],                 // סוגי תחזוקה
+  ticket: true,                                          // מספר טיקט בתקלות
+  faultTypes: ['תקלת עוצמות', 'Optical issue'],          // סוג תקלה
+  faultActs: ['תיקון בארונית', 'החלפת מפצל', 'החלפת Pigtail', 'פתיחת קלוז׳רים'],   // פעולות בתקלה
+  cabNumRequired: false,                                 // מספר ארונית חובה
+  cabNumDash: false,                                     // מקף במספר ארונית (לא בתחזוקה)
+  cabNumP: false,                                        // האות P במספר ארונית
+  numDash: false,                                        // מקף בשדות מספר רגילים
+  clPillar: false,                                       // פילר כמיקום קלוז׳ר (בהקמות)
+  bellWorks: [],                                         // סוגי עבודה שבהם יש "פעמון" כמיקום
+  coClNumLabel: false,                                   // הקמות קלוז׳ר: "מספר קלוז׳ר (הוט)" במקום מספר גוב/עמוד
+  cableDash: false,                                      // מקף במספר כבל
+  cableAlphaWorks: [],                                   // סוגי עבודה שבהם מספר כבל כולל אנגלית
+  pillarAlpha: false,                                    // אנגלית במספר פילר של ארונית
+  clWindowWorks: [],                                     // סוגי עבודה עם שאלת "התקנת חלון" בקלוז׳ר
+  clExtraPhotos: {},                                     // תמונות קלוז׳ר נוספות לפי סוג עבודה
+  openClExtraPhotos: []                                  // תמונות נוספות בפתיחת קלוז׳רים (תקלות)
+};
+const CO_RULES = {
+  IBC: { ...CO_BASE,
+    clPillar: true },
+  HOT: { ...CO_BASE,
+    hideWorks: ['תחזוקה'],                               // תחזוקת HOT – במחלקה נפרדת
+    mtSubs: ['תקלות', 'הרחבות'],                         // ב-HOT אין העתקות
+    cabNumRequired: true, cabNumDash: true, cabNumP: true, numDash: true,
+    clPillar: true, bellWorks: ['הקמות', WK_ACT], coClNumLabel: true,
+    cableDash: true, cableAlphaWorks: ['ציר הזנה'], pillarAlpha: true },
+  UNIGAEA: { ...CO_BASE,
+    works: ['לקוח עסקי', 'התקנת פנל', 'תחזוקה', 'ציר הזנה'],
+    buildKinds: ['קלוז׳ר', 'ארונית'],
+    mtSubs: ['תקלות', 'העתקות'],
+    ticket: false, faultTypes: ['תקלת עוצמות'],
+    faultActs: ['תיקון בארונית', 'החלפת מפצל', 'פתיחת קלוז׳רים'],
+    clWindowWorks: ['לקוח עסקי', 'ציר הזנה'],
+    clExtraPhotos: { 'ציר הזנה': ['צילום מדבקת מספר UNIGAEA'] },
+    openClExtraPhotos: ['צילום מדבקת מספר UNIGAEA'] },
+  RIMON: { ...CO_BASE }
+};
+const CO_LIST = Object.keys(CO_RULES);
+const R = () => CO_RULES[S.co] || CO_BASE;               // החוקים של החברה שנבחרה (לפני בחירה – BASE)
+const cabNum = (k, l, x = {}) => ({ ...f(k, 'num', l, x), get opt() { return !R().cabNumRequired; }, get dash() { return R().cabNumDash && S.wk !== 'תחזוקה'; }, get pLet() { return R().cabNumP; }, get ph() { return this.dash ? 'ספרות, האות P ומקף (-)' : this.pLet ? 'ספרות והאות P' : ''; } });
 // תמונות חובה בהפעלה – בכל מקום שבו יש הפעלה. לכל קטגוריה לפחות תמונה אחת, וניתן להוסיף עוד
 const ACT6 = ['בדיקת עוצמות בצב״ד', 'סיום הפעלה מהצב״ד', 'מד אור עם דמוקס', 'ארון פתוח', 'ארון סגור עם מדבקה', 'צילום ארון מרחוק'];
 // בלי הפעלה: שתי תמונות חובה נוספות
@@ -1386,16 +1436,16 @@ const PNL = () => [
 
 // בהקמת קלוז׳ר ב-HOT וב-IBC אפשר לבחור גם פילר כמיקום
 // פעמון – רק ב-HOT: בהקמות (קלוז׳ר וארונית) ובהפעלה בלבד (ארונית)
-const bellOk = () => S.co === 'HOT' && (S.wk === 'הקמות' || S.wk === WK_ACT);   // + הפעלה בלבד (מיקום ארונית חיצוני)
-const locPil = () => (S.co === 'HOT' || S.co === 'IBC') && S.ks === 'קלוז׳ר' && S.wk !== 'תחזוקה' && S.wk !== 'ציר הזנה';
+const bellOk = () => R().bellWorks.includes(S.wk);   // + הפעלה בלבד (מיקום ארונית חיצוני)
+const locPil = () => R().clPillar && S.ks === 'קלוז׳ר' && S.wk !== 'תחזוקה' && S.wk !== 'ציר הזנה';
 // HOT הקמות קלוז׳ר: החלונית אחרי בחירת מיקום (כולל אחר) היא מספר הקלוז׳ר של הוט
 const HOT_CL_LBL = 'מספר קלוז׳ר (הוט)';
-const hotClNum = () => S.co === 'HOT' && S.wk === 'הקמות' && S.ks === 'קלוז׳ר';
+const hotClNum = () => R().coClNumLabel && S.wk === 'הקמות' && S.ks === 'קלוז׳ר';
 const CL = () => [
   { title: 'מיקום', fields: [f('loc', 'choice', () => locPil() ? (bellOk() ? 'גוב, עמוד, פילר או פעמון' : 'גוב, עמוד או פילר') : 'גוב או עמוד', { get o() { return locPil() ? (bellOk() ? ['גוב', 'עמוד', 'פילר', 'פעמון', 'אחר'] : ['גוב', 'עמוד', 'פילר', 'אחר']) : ['גוב', 'עמוד', 'אחר']; } }), f('locNum', 'num', () => hotClNum() ? HOT_CL_LBL : 'מספר ' + S.loc, { alpha: true, ph: 'ספרות, אנגלית ומקף', show: () => S.loc === 'גוב' || S.loc === 'עמוד' || S.loc === 'פילר' || S.loc === 'פעמון' || (S.loc === 'אחר' && hotClNum()) }), f('locO', 'text', 'פירוט מיקום (אחר)', { show: () => S.loc === 'אחר' })] },
-  { title: 'סוג קלוז׳ר', fields: [f('ct', 'choice', 'סוג קלוז׳ר', { o: [...CT_INST, 'פתיחה סגירה'] }), f('ctFor', 'text', 'פתיחה סגירה עבור', { show: () => S.ct === 'פתיחה סגירה' }), f('win', 'choice', 'התקנת חלון', { o: ['כן', 'לא'], show: () => isUni() && (S.wk === 'לקוח עסקי' || S.wk === 'ציר הזנה') && CT_INST.includes(S.ct) })] },
-  { title: 'היתוכים וכבלים', fields: [f('fus', 'num', 'כמות היתוכים בקלוז׳ר'), f('nc', 'count', 'כמות הכנסת כבלים'), f('cables', 'rows', 'כבל', { n: 'nc', cols: [f('t', 'choice', 'סוג כבל', { o: CB }), { ...f('n', 'num', 'מספר כבל'), get dash() { return S.co === 'HOT'; }, get alpha() { return S.co === 'HOT' && S.wk === 'ציר הזנה'; }, get ph() { return this.alpha ? 'אנגלית, ספרות ומקף' : this.dash ? 'ניתן להזין גם מקף (-)' : ''; } }] })] },
-  { title: 'תמונות', fields: PH(isUni() && S.wk === 'ציר הזנה' ? [...CL_PH, 'צילום מדבקת מספר UNIGAEA'] : CL_PH) },
+  { title: 'סוג קלוז׳ר', fields: [f('ct', 'choice', 'סוג קלוז׳ר', { o: [...CT_INST, 'פתיחה סגירה'] }), f('ctFor', 'text', 'פתיחה סגירה עבור', { show: () => S.ct === 'פתיחה סגירה' }), f('win', 'choice', 'התקנת חלון', { o: ['כן', 'לא'], show: () => R().clWindowWorks.includes(S.wk) && CT_INST.includes(S.ct) })] },
+  { title: 'היתוכים וכבלים', fields: [f('fus', 'num', 'כמות היתוכים בקלוז׳ר'), f('nc', 'count', 'כמות הכנסת כבלים'), f('cables', 'rows', 'כבל', { n: 'nc', cols: [f('t', 'choice', 'סוג כבל', { o: CB }), { ...f('n', 'num', 'מספר כבל'), get dash() { return R().cableDash; }, get alpha() { return R().cableAlphaWorks.includes(S.wk); }, get ph() { return this.alpha ? 'אנגלית, ספרות ומקף' : this.dash ? 'ניתן להזין גם מקף (-)' : ''; } }] })] },
+  { title: 'תמונות', fields: PH([...CL_PH, ...(R().clExtraPhotos[S.wk] || [])]) },
   NOTES
 ];
 
@@ -1403,7 +1453,7 @@ const CL = () => [
 const isPPC = () => S.cl === 'פנימי' && S.it === 'PPC';
 const PPC_BLD = { ...f('ph:ppc:bld', 'photo', 'צילום בניין', { show: isPPC }), grp: 'both' };
 const CAB = () => [
-  { title: 'פרטי ארונית', fields: [cabNum('cab', 'מספר ארונית'), f('cl', 'choice', 'מיקום ארונית', { o: ['חיצוני', 'פנימי'] }), f('ext', 'choice', 'מיקום חיצוני', { get o() { return bellOk() ? ['פילר', 'עמוד', 'פעמון', 'חזית', 'עורף', 'אחר'] : ['פילר', 'עמוד', 'חזית', 'עורף', 'אחר']; }, show: () => S.cl === 'חיצוני' }), f('extBell', 'num', 'מספר פעמון', { alpha: true, ph: 'ספרות, אנגלית ומקף', show: () => S.cl === 'חיצוני' && S.ext === 'פעמון' }), f('extNum', 'num', 'מספר עמוד', { show: () => S.cl === 'חיצוני' && S.ext === 'עמוד' }), { ...f('extPil', 'num', 'מספר פילר'), get alpha() { return S.co === 'HOT'; }, get ph() { return this.alpha ? 'אנגלית, ספרות ומקף' : ''; }, show: () => S.cl === 'חיצוני' && S.ext === 'פילר' }, f('extO', 'text', 'פירוט', { show: () => S.cl === 'חיצוני' && S.ext === 'אחר' }), f('it', 'choice', 'סוג מיקום', { o: ['PPC', 'LSB'], show: () => S.cl === 'פנימי' }), f('units', 'num', 'כמות יח״ד', { digits: 1, grp: 'both', show: isPPC }), f('fl', 'text', o => ((o || S).cl === 'פנימי' && (o || S).it === 'PPC') ? 'קומה של ארון ראשי' : 'קומה', { show: () => S.cl === 'פנימי' })] },
+  { title: 'פרטי ארונית', fields: [cabNum('cab', 'מספר ארונית'), f('cl', 'choice', 'מיקום ארונית', { o: ['חיצוני', 'פנימי'] }), f('ext', 'choice', 'מיקום חיצוני', { get o() { return bellOk() ? ['פילר', 'עמוד', 'פעמון', 'חזית', 'עורף', 'אחר'] : ['פילר', 'עמוד', 'חזית', 'עורף', 'אחר']; }, show: () => S.cl === 'חיצוני' }), f('extBell', 'num', 'מספר פעמון', { alpha: true, ph: 'ספרות, אנגלית ומקף', show: () => S.cl === 'חיצוני' && S.ext === 'פעמון' }), f('extNum', 'num', 'מספר עמוד', { show: () => S.cl === 'חיצוני' && S.ext === 'עמוד' }), { ...f('extPil', 'num', 'מספר פילר'), get alpha() { return R().pillarAlpha; }, get ph() { return this.alpha ? 'אנגלית, ספרות ומקף' : ''; }, show: () => S.cl === 'חיצוני' && S.ext === 'פילר' }, f('extO', 'text', 'פירוט', { show: () => S.cl === 'חיצוני' && S.ext === 'אחר' }), f('it', 'choice', 'סוג מיקום', { o: ['PPC', 'LSB'], show: () => S.cl === 'פנימי' }), f('units', 'num', 'כמות יח״ד', { digits: 1, grp: 'both', show: isPPC }), f('fl', 'text', o => ((o || S).cl === 'פנימי' && (o || S).it === 'PPC') ? 'קומה של ארון ראשי' : 'קומה', { show: () => S.cl === 'פנימי' })] },
   { title: 'היתוכים ומפצלים', fields: [f('fus', 'num', 'מספר היתוכים'), f('ns', 'count', 'כמות מפצלים'), f('spl', 'rows', 'מפצל', { n: 'ns', cols: [f('t', 'choice', 'סוג מפצל', { o: [...SP, 'Pigtail'] })] })] },
   { title: 'הפעלה', fields: [f('act', 'choice', 'הפעלה', { o: ['כולל הפעלה', 'לא כולל הפעלה'], grp: 'both' })] },
   { title: 'תמונות', fields: [...['תמונה מרחוק', 'תמונה מקרוב'].map(l => f('ph:' + l, 'photo', l, { show: () => S.act !== 'כולל הפעלה' })), ...ACTPH('cab', () => S.act === 'כולל הפעלה'), PPC_BLD] },
@@ -1424,16 +1474,15 @@ const actPhotoStep = (act, key, g) => ({
 const MT = () => {
   const uni = isUni();
   const a = [];
-  // סוגי תחזוקה לפי חברה: HOT – תקלות/הרחבות · IBC ו-RIMON – גם העתקות · UNIGAEA – תקלות/העתקות
-  const subO = uni ? ['תקלות', 'העתקות'] : S.co === 'HOT' ? ['תקלות', 'הרחבות'] : ['תקלות', 'הרחבות', 'העתקות'];
+  const subO = R().mtSubs;   // סוגי תחזוקה – לפי טבלת החוקים
   a.push({ title: 'סוג תחזוקה', fields: [f('sub', 'choice', 'סוג תחזוקה', { o: subO })] });
   if (S.sub === 'העתקות') a.push(...CL());   // העתקות = קלוז׳ר בלבד (בלי בחירת ארונית)
   if (S.sub === 'תקלות') {
     const acts = S.acts || [];
     a.push(
-      { title: 'פרטי תקלה', fields: [...(uni ? [] : [f('tk', 'num', 'מספר טיקט')]), f('ft', 'choice', 'סוג תקלה', { o: uni ? ['תקלת עוצמות'] : ['תקלת עוצמות', 'Optical issue'] })] },
+      { title: 'פרטי תקלה', fields: [...(R().ticket ? [f('tk', 'num', 'מספר טיקט')] : []), f('ft', 'choice', 'סוג תקלה', { o: R().faultTypes })] },
       { title: 'פעולות לביצוע', fields: [
-        f('acts', 'multi', 'בחירת פעולות (ניתן לבחור כמה)', { o: uni ? ['תיקון בארונית', 'החלפת מפצל', 'פתיחת קלוז׳רים'] : ['תיקון בארונית', 'החלפת מפצל', 'החלפת Pigtail', 'פתיחת קלוז׳רים'] }),
+        f('acts', 'multi', 'בחירת פעולות (ניתן לבחור כמה)', { o: R().faultActs }),
         cabNum('fCab', 'מספר ארונית', { show: has('תיקון בארונית') }),
         f('fFus', 'num', 'כמות היתוכים', { show: has('תיקון בארונית') }),
         f('fcl', 'choice', 'מיקום ארונית', { o: ['חיצוני', 'פנימי'], show: has('תיקון בארונית') }),
@@ -1450,10 +1499,10 @@ const MT = () => {
     );
     if (acts.includes('תיקון בארונית')) a.push(actPhotoStep('תיקון בארונית', 'aCab', 'pc'));
     if (acts.includes('החלפת מפצל')) a.push(actPhotoStep('החלפת מפצל', 'aSpl', 'ps'));
-    if (!uni && acts.includes('החלפת Pigtail')) a.push(actPhotoStep('החלפת Pigtail', 'aPig', 'pp'));
+    if (R().faultActs.includes('החלפת Pigtail') && acts.includes('החלפת Pigtail')) a.push(actPhotoStep('החלפת Pigtail', 'aPig', 'pp'));
     if (acts.includes('פתיחת קלוז׳רים')) a.push({
       title: 'תמונות – פתיחת קלוז׳רים',
-      fields: PHG('pk', uni ? [...CL_PH, 'צילום מדבקת מספר UNIGAEA'] : CL_PH)
+      fields: PHG('pk', [...CL_PH, ...R().openClExtraPhotos])
     });
     a.push(NOTES);
   }
@@ -1494,15 +1543,15 @@ const normalizeS = () => {
 
 const CT_INST = ['התקנת קלוז׳ר קטן', 'התקנת קלוז׳ר בינוני', 'התקנת קלוז׳ר גדול'];
 const CT_LEGACY = { 'קטן': CT_INST[0], 'בינוני': CT_INST[1], 'גדול': CT_INST[2] };   // ערכים ישנים משמורות/טיוטות
-const dashOk = x => !x.digits && (!!x.dash || (S.co === 'HOT' && x.t === 'num' && !x.alpha));   // digits = ספרות בלבד
+const dashOk = x => !x.digits && (!!x.dash || (R().numDash && x.t === 'num' && !x.alpha));   // digits = ספרות בלבד
 const stepsRaw = () => {
   normalizeS();
   const uni = isUni(), build = S.wk === 'הקמות' || S.wk === 'לקוח עסקי';
   return [
   { title: 'פרטים ראשוניים', fields: [f('contractor', 'text', 'קבלן מבצע', { get ro() { return !!(getSess() || {}).contractor; } }), f('date', 'date', 'תאריך ביצוע'), f('project', 'text', 'שם פרויקט/מפה'), f('city', 'city', 'עיר'), f('address', 'addr', 'כתובת'), f('hn', 'text', 'מספר בית', { ph: 'למשל 10 או 10א' })] },
-  { title: 'בחירת חברה', fields: [f('co', 'choice', 'חברה', { o: ['IBC', 'HOT', 'UNIGAEA', 'RIMON'] })] },
-  { title: 'סוג עבודה', fields: [f('wk', 'choice', 'סוג עבודה', { o: uni ? ['לקוח עסקי', 'התקנת פנל', 'תחזוקה', 'ציר הזנה'] : ['הקמות', 'תחזוקה', 'ציר הזנה', WK_ACT].filter(w => !(S.co === 'HOT' && w === 'תחזוקה' && S.wk !== 'תחזוקה')) })] },
-  ...(build ? [{ title: S.wk, fields: [f('ks', 'choice', 'מה הוקם?', { o: uni ? ['קלוז׳ר', 'ארונית'] : ['קלוז׳ר', 'ארונית', 'התקנת פנל'] })] }, ...(S.ks === 'קלוז׳ר' ? CL() : S.ks === 'ארונית' ? CAB() : S.ks === 'התקנת פנל' ? PNL() : [])] : S.wk === 'תחזוקה' ? MT() : S.wk === 'ציר הזנה' ? CL() : S.wk === 'התקנת פנל' ? PNL() : S.wk === WK_ACT ? [CAB()[0], { title: 'תמונות הפעלה', fields: [...ACTPH('hp'), PPC_BLD] }, NOTES_ACT] : [])
+  { title: 'בחירת חברה', fields: [f('co', 'choice', 'חברה', { o: CO_LIST })] },
+  { title: 'סוג עבודה', fields: [f('wk', 'choice', 'סוג עבודה', { o: R().works.filter(w => !R().hideWorks.includes(w) || S.wk === w) })] },
+  ...(build ? [{ title: S.wk, fields: [f('ks', 'choice', 'מה הוקם?', { o: R().buildKinds })] }, ...(S.ks === 'קלוז׳ר' ? CL() : S.ks === 'ארונית' ? CAB() : S.ks === 'התקנת פנל' ? PNL() : [])] : S.wk === 'תחזוקה' ? MT() : S.wk === 'ציר הזנה' ? CL() : S.wk === 'התקנת פנל' ? PNL() : S.wk === WK_ACT ? [CAB()[0], { title: 'תמונות הפעלה', fields: [...ACTPH('hp'), PPC_BLD] }, NOTES_ACT] : [])
   ];
 };
 const steps = () => stepsRaw().map(st => st.fields.some(x => x.t === 'photo' && !x.opt) ? { ...st, fields: [...st.fields, f('ph:extra:' + st.title, 'photo', st.fields.includes(PPC_BLD) ? () => isPPC() ? 'תיבות דואר' : 'צילום / גלריה נוספים (לא חובה)' : 'צילום / גלריה נוספים (לא חובה)', { opt: 1 })] } : st);
@@ -1906,7 +1955,7 @@ function fld(x, o) {
 }
 
 function lines(stateObj = S) {
-  const out = [], ph = [];
+  const out = [], ph = [], raw = { v: 2 };   // raw = מה שנבחר בשדות הגלויים בלבד (בלי תמונות) – נשלח לאתר לחישוב החיוב
   const origS = { ...S };
   if (stateObj !== S) {
     Object.keys(S).forEach(k => delete S[k]);
@@ -1922,15 +1971,20 @@ function lines(stateObj = S) {
   activeSteps.forEach((s, si) => s.fields.forEach(x => gmap.set(x, x.grp || (si < 3 ? 'gen' : 'cab'))));
   (function w(fs, o) {
     for (const x of fs) {
-      if (!vis(x, o) || x.t === 'count') continue;
+      if (!vis(x, o)) continue;
       const v = o[x.k], g = gmap.get(x) || 'cab';
+      try {
+        if (x.t === 'rows') raw[x.k] = (v || []).slice(0, stateObj[x.n] || 0).map(r => { const q = {}; x.cols.forEach(c => { if (vis(c, r) && r[c.k]) q[c.k] = r[c.k]; }); return q; });
+        else if (x.t !== 'photo' && v != null && v !== '' && !(Array.isArray(v) && !v.length)) raw[x.k] = JSON.parse(JSON.stringify(v));
+      } catch (e) {}
+      if (x.t === 'count') continue;
       if (x.t === 'rows') (v || []).slice(0, stateObj[x.n] || 0).forEach((r, j) => out.push([x.l + ' ' + (j + 1), x.cols.filter(c => vis(c, r) && r[c.k]).map(c => lab(c, r) + ': ' + r[c.k]).join(' · '), g]));
       else if (x.t === 'photo') { if (v && v.length) { out.push([lab(x, o), v.length + ' תמונות', g]); ph.push([lab(x, o), v, g]); } }
       else if (x.t === 'multi') { if (v && v.length) out.push([lab(x, o), v.join(', '), g]); }
       else if (v) out.push([lab(x, o), v, g]);
     }
   })(activeSteps.flatMap(s => s.fields), stateObj);
-  return { out, ph };
+  return { out, ph, raw };
   } finally {
     if (stateObj !== S) {
       Object.keys(S).forEach(k => delete S[k]);
@@ -2296,6 +2350,11 @@ function saveWorkRecord(out, ph) {
 }
 const strHash = t => { let a = 5381, b = 52711; for (let k = 0; k < t.length; k++) { const c = t.charCodeAt(k); a = (a * 33) ^ c; b = (b * 33) ^ c; } return (a >>> 0).toString(36) + (b >>> 0).toString(36) + t.length; };
 
+/* נתוני הדיווח עצמם (מה נבחר בכל שדה) – נשלחים לאתר בנוסף לטקסט, כדי שהחיוב לא יהיה תלוי בניסוח הכותרות.
+   בלי תמונות. אם משהו נכשל – פשוט לא נשלח, והדיווח ממשיך כרגיל. */
+function rawOf(st) {
+  try { const r = lines(st || S).raw || null; if (r) r.appv = APP_VER; return r; } catch (e) { return null; }
+}
 async function _saveWorkRecord(out, ph) {
   const nowStr = fdt(new Date());
   const id = editingId || (saved && saved.id) || await freeReportId();
@@ -2344,7 +2403,7 @@ async function _saveWorkRecord(out, ph) {
       body: JSON.stringify(body)
     });
 
-    const detailsPayload = Object.assign({}, extraPayload, { details: { lines: out.map(l => [l[0], l[1]]), gps: gps || null, pchk, dupk, qa: qaFlags() } });
+    const detailsPayload = Object.assign({}, extraPayload, { details: { lines: out.map(l => [l[0], l[1]]), gps: gps || null, pchk, dupk, qa: qaFlags(), raw: rawOf(S) } });
 
     let supResponse = await postReport(detailsPayload);
     if (!supResponse.ok) {
@@ -2430,7 +2489,7 @@ async function sendPendingWorks(manual) {
         const d = w.data;
         const base = { report_id: w.id, contractor_name: d.contractor || null, date: d.date || null, project: d.project || null };
         const extra = Object.assign({}, base, { city: d.city || null, address: d.address || null, company: d.co || null, photos: JSON.stringify(up) });
-        const full = Object.assign({}, extra, { details: { lines: out.map(l => [l[0], l[1]]), gps: w.gps || null, pchk: w.pchk || (() => { try { const c = photoCheck(ph, d); delete c.gps; return c; } catch (e) { return null; } })(), dupk: w.dupk || (() => { try { return dupKeys(d); } catch (e) { return []; } })(), qa: (() => { try { return qaFlags(d); } catch (e) { return null; } })() } });
+        const full = Object.assign({}, extra, { details: { lines: out.map(l => [l[0], l[1]]), gps: w.gps || null, pchk: w.pchk || (() => { try { const c = photoCheck(ph, d); delete c.gps; return c; } catch (e) { return null; } })(), dupk: w.dupk || (() => { try { return dupKeys(d); } catch (e) { return []; } })(), qa: (() => { try { return qaFlags(d); } catch (e) { return null; } })(), raw: rawOf(d) } });
         const post = body => sbFetch(BASE + '/rest/v1/reports', { method: 'POST', headers: { 'Content-Type': 'application/json', 'Prefer': 'return=minimal' }, body: JSON.stringify(body) });
         let r = await post(full);
         if (r.status === 409) {   // כבר קיימת שורה (שליחה חלקית קודמת) – מעדכנים אותה
@@ -2781,7 +2840,7 @@ function savedWorkDetail(w) {
 }
 
 function savedWorksSection() {
-  const companies = ['הכל', 'IBC', 'HOT', 'UNIGAEA', 'RIMON'];
+  const companies = ['הכל', ...CO_LIST];
   const q = searchQ.trim().toLowerCase();
 
   const filtered = savedWorks.filter(w => {
@@ -3076,7 +3135,8 @@ const draw = (preserveFocus = false) => {
       pushRow(),
       ...savedWorksSection(),
       backupRow(),
-      accountRow()
+      accountRow(),
+      h('div', { cls: 'sub-muted', style: 'text-align:center;margin:12px 0 4px;font-size:12px;opacity:.7' }, 'גרסה ' + lrm(APP_VER))
     ];
   } else if (i >= st.length) {
     el = summary();
@@ -3620,6 +3680,15 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') {
   setInterval(apply, 5000);   // כשהטכנאי חוזר לדף הבית – מתעדכן
   window.__upd = { check, apply, get pending() { return pending; } };
 })();
+</script>
+<script>
+/* תג "גרסת ניסיון" – מוצג רק כשהקובץ נפתח בכתובת index-new.html (לא מופיע כשהוא הופך לגרסה הרגילה) */
+if (/index-new\.html/.test(location.pathname)) window.addEventListener('load', () => {
+  const t = document.createElement('div');
+  t.textContent = 'גרסת ניסיון';
+  t.style.cssText = 'position:fixed;bottom:10px;left:10px;z-index:99998;background:#b45309;color:#fff;padding:4px 10px;border-radius:999px;font:700 12px Heebo,Arial,sans-serif;opacity:.9;pointer-events:none';
+  document.body.appendChild(t);
+});
 </script>
 </body>
 </html>
