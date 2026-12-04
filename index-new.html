@@ -1201,7 +1201,7 @@ input[type=date]::-webkit-datetime-edit { direction: ltr; unicode-bidi: isolate;
 <script>
 /* ---- תאריכים: תמיד משמאל לימין (26/11/2026 09:47), גם בתוך טקסט בעברית ---- */
 /* מספר גרסה – מתעדכן בכל העלאה. מוצג בתחתית דף הבית ונשלח עם כל דיווח (כדי לדעת איזו גרסה שלחה אותו) */
-const APP_VER = '2026.12.04-2';
+const APP_VER = '2026.12.04-3';
 function fdt(v) { const d = v instanceof Date ? v : new Date(v); if (isNaN(d)) return String(v == null ? '' : v); const q = n => String(n).padStart(2, '0'); return q(d.getDate()) + '/' + q(d.getMonth() + 1) + '/' + d.getFullYear() + ' ' + q(d.getHours()) + ':' + q(d.getMinutes()); }
 function lrm(t) { return '\u200E' + t + '\u200E'; }
 /* מזהה דיווח חדש: מספר + שנה (למשל 48271-26; בשנת 2027 יסתיים ב-27-). דיווחים קיימים שומרים את המזהה שלהם. */
@@ -1367,6 +1367,11 @@ const PHG = (g, a, show, pre = '') => a.map(l => f('ph:' + g + ':' + l, 'photo',
 const isUni = () => S.co === 'UNIGAEA';
 // מספר ארונית: חובה רק בהוט; בשאר החברות אופציונלי (נקבע לפי החברה שנבחרה ברגע הבדיקה)
 // ב-HOT (שלא בתחזוקה) מותר להזין גם מקף (-) במספר הארונית; ב-HOT מותרת גם האות P (p/פ מומרות ל-P)
+/* ==SHARED:rules== */
+/* ===== קוד משותף לאפליקציית השטח ולאתר הניהול =====
+   מקור יחיד: הקובץ הזה (ברפו Avi). אחרי שינוי מריצים: python3 tools/sync-shared.py
+   הסקריפט מעתיק אותו לתוך index-new.html של האפליקציה ול-shared/rules.js של האתר,
+   והבדיקות נכשלות אם עותק כלשהו לא זהה. */
 const WK_ACT = 'הפעלה בלבד';
 /* ===== טבלת חוקים לפי חברה =====
    כל ההבדלים בין החברות בטופס נמצאים כאן, במקום אחד.
@@ -1415,6 +1420,50 @@ const CO_RULES = {
   RIMON: { ...CO_BASE }
 };
 const CO_LIST = Object.keys(CO_RULES);
+
+/* ===== חישוב סעיפי החיוב מנתוני דיווח (details.raw) =====
+   משמש את האתר (טבלת העבודות, הסיכום החודשי, האקסל). d = מה שנבחר בשדות הגלויים בדיווח. */
+function billQty(d) {
+  const S = k => d[k] == null ? '' : String(d[k]).trim();
+  const wk = S('wk') === 'הפעלות' ? WK_ACT : S('wk'), sub = S('sub'), ks = S('ks');
+  const type = wk === 'תחזוקה' && sub ? 'תחזוקה – ' + sub : (wk === 'הקמות' || wk === 'לקוח עסקי') && ks ? wk + ' – ' + ks : wk;
+  const locs = [];
+  const loc = S('loc');
+  if (loc === 'אחר') locs.push('אחר: ' + S('locO'));
+  else if (loc) locs.push((loc + ' ' + S('locNum')).trim());
+  const cl = S('cl') || S('fcl');
+  if (cl === 'פנימי') locs.push(S('it') || 'פנימי');
+  else if (cl === 'חיצוני') {
+    const ext = S('ext') || S('fext'), pole = S('extNum') || S('fPole'), oth = S('extO') || S('fextO');
+    if (ext === 'עמוד') locs.push(('עמוד ' + pole).trim());
+    else if (ext === 'פילר') locs.push(('פילר ' + S('extPil')).trim());
+    else if (ext === 'פעמון') locs.push(('פעמון ' + S('extBell')).trim());
+    else if (ext === 'אחר') locs.push('אחר: ' + oth);
+    else if (ext) locs.push(ext);
+  }
+  let ct = S('ct'); ct = ({ 'קטן': 'התקנת קלוז׳ר קטן', 'בינוני': 'התקנת קלוז׳ר בינוני', 'גדול': 'התקנת קלוז׳ר גדול' })[ct] || ct;
+  // "כמות היתוכים בקלוז׳ר" קיימת רק בשלבי הקלוז׳ר (בארונית אותו מפתח fus הוא היתוכי ארונית – לא נספר כאן)
+  const isCl = ((wk === 'הקמות' || wk === 'לקוח עסקי') && ks === 'קלוז׳ר') || wk === 'ציר הזנה' || (wk === 'תחזוקה' && sub === 'העתקות');
+  const fus = isCl ? (Number(S('fus')) || 0) : 0;
+  const q = { type, locs, small: /קטן/.test(ct) ? 1 : 0, med: /בינוני/.test(ct) ? 1 : 0, big: /גדול/.test(ct) ? 1 : 0, open: ct === 'פתיחה סגירה' ? 1 : 0, fusion: 0 };
+  if (wk === 'ציר הזנה') q.fusion += fus;
+  else if (q.open && fus > 12) q.fusion += fus - 12;   // פתיחה סגירה: רק מה שמעל 12
+  const num = v => { const m = /\d+/.exec(String(v == null ? '' : v)); return m ? +m[0] : 0; };
+  [...(Array.isArray(d.cls) ? d.cls : []), ...(Array.isArray(d.cls2) ? d.cls2 : [])].forEach(c => {
+    c = c || {}; q.open++;
+    const n = num(c.fus); if (n > 12) q.fusion += n - 12;
+    const i = String(c.i == null ? '' : c.i).trim(), no = String(c.n == null ? '' : c.n).trim();
+    if (i && no) locs.push(i + ' ' + no); else if (!i && no) locs.push('קלוז׳ר ' + no);
+  });
+  const acts = Array.isArray(d.acts) ? d.acts : [];
+  const cabWork = ks === 'ארונית' || wk === WK_ACT || (wk === 'תחזוקה' && acts.includes('תיקון בארונית'));
+  q.cabIn = cabWork && cl === 'פנימי' ? 1 : 0; q.cabOut = cabWork && cl === 'חיצוני' ? 1 : 0;
+  q.act = ['act', 'aCab', 'aSpl', 'aPig'].filter(k => d[k] === 'כולל הפעלה').length; if (wk === WK_ACT && !q.act) q.act = 1;
+  q.pnl = S('pnlSize');
+  q.notesParts = [S('notes'), S('ctFor') ? 'פתיחה סגירה עבור: ' + S('ctFor') : '', S('it') === 'PPC' && S('units') ? 'יח״ד: ' + S('units') : ''];
+  return q;
+}
+/* ==/SHARED:rules== */
 const R = () => CO_RULES[S.co] || CO_BASE;               // החוקים של החברה שנבחרה (לפני בחירה – BASE)
 const cabNum = (k, l, x = {}) => ({ ...f(k, 'num', l, x), get opt() { return !R().cabNumRequired; }, get dash() { return R().cabNumDash && S.wk !== 'תחזוקה'; }, get pLet() { return R().cabNumP; }, get ph() { return this.dash ? 'ספרות, האות P ומקף (-)' : this.pLet ? 'ספרות והאות P' : ''; } });
 // תמונות חובה בהפעלה – בכל מקום שבו יש הפעלה. לכל קטגוריה לפחות תמונה אחת, וניתן להוסיף עוד
