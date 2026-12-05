@@ -1,0 +1,325 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ערכת שטח לסיבים</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Heebo:wght@400;500;700;800&display=swap" rel="stylesheet">
+<style>
+/* ערכת שטח לסיבים – גרסה בתוך אפליקציית הדיווח (עובד גם בלי קליטה דרך ה-Service Worker) */
+:root{--bg:#ffffff;--card:#f2f3f5;--ink:#0d0d0d;--mut:#5b6168;--line:#dcdfe3;--sel:#0d0d0d}
+@supports (color:light-dark(#000,#fff)){:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0f1012);--card:light-dark(#f2f3f5,#1b1d20);--ink:light-dark(#0d0d0d,#f2f2f2);--mut:light-dark(#5b6168,#a3a9b0);--line:light-dark(#dcdfe3,#2f3237);--sel:light-dark(#0d0d0d,#ffffff)}}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 Heebo,Arial,sans-serif;overflow-x:clip}
+.top{display:flex;align-items:center;justify-content:space-between;gap:10px;max-width:560px;margin:0 auto;padding:10px 14px 0}
+.top a{display:inline-flex;align-items:center;min-height:44px;padding:0 14px;border-radius:12px;background:var(--card);color:var(--ink);font:700 16px Heebo,sans-serif;text-decoration:none}
+.top b{font-size:17px}
+.code{display:flex;height:8px}.code i{flex:1}
+.wrap{max-width:560px;margin:0 auto;padding:10px 14px 28px}
+.set{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px}
+.set label{font-size:12px;color:var(--mut)}
+select{width:100%;font:600 16px Heebo,sans-serif;min-height:44px;border:1.5px solid var(--line);border-radius:10px;padding:0 8px;background:var(--card);color:var(--ink)}
+.form{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.form label{font-size:12px;color:var(--mut)}
+.form input{width:100%;font:600 16px Heebo,sans-serif;min-height:44px;border:1.5px solid var(--line);border-radius:10px;padding:0 10px;background:var(--card);color:var(--ink)}
+.ans.ok{background:#1e8a42;color:#fff}.ans.bad{background:#c8232b;color:#fff}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:8px}.two b{display:block;font-size:clamp(30px,9vw,40px);white-space:nowrap}.two i{font-style:normal;font-size:16px;margin-inline-start:4px}
+.ans small{display:block;font-size:15px;font-weight:500;margin-top:4px}
+.brk{margin-top:10px}
+.brk div{display:flex;justify-content:space-between;gap:10px;padding:7px 0;border-bottom:1px solid var(--line);font-size:14px}
+.brk div b{white-space:nowrap}
+.ref{margin-top:10px;border:0}
+.sp div span:nth-child(2){flex:1;text-align:center;color:var(--mut)}
+.tabs{display:grid;grid-template-columns:1.45fr 1fr 1fr 1fr 1fr;gap:4px;background:var(--card);border-radius:12px;padding:4px;margin:12px 0}
+.tabs button{border:0;background:transparent;min-height:42px;border-radius:9px;padding:0 1px;font:700 14px Heebo,sans-serif;color:var(--ink);cursor:pointer}
+.tabs .wide{font-size:12px!important;line-height:1.1}
+.sch{text-align:center;font-weight:800;font-size:15px;margin:-4px 0 8px}
+.sch span{display:inline-block;background:var(--card);border-radius:20px;padding:4px 12px}
+.seg2{display:grid;grid-template-columns:1.4fr 1fr 1fr;gap:6px;margin-bottom:12px}
+.seg2 button{min-height:44px;border-radius:10px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink);font:700 14px Heebo,sans-serif;cursor:pointer}
+.seg2 .on{background:var(--sel);color:var(--bg);border-color:var(--sel)}
+.tabs .on{background:var(--sel);color:var(--bg)}
+button:focus-visible,select:focus-visible,input:focus-visible,a:focus-visible{outline:3px solid #1f5fd1;outline-offset:2px}
+[hidden]{display:none!important}
+.big{display:flex;align-items:center;gap:10px;justify-content:center}
+.big button{width:60px;height:60px;border-radius:16px;font:700 30px Heebo,sans-serif;border:1.5px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer}
+#n{width:min(170px,42vw);font:800 64px/1 Heebo,sans-serif;text-align:center;border:0;border-bottom:3px solid var(--ink);background:transparent;color:var(--ink);-moz-appearance:textfield}
+#n::-webkit-inner-spin-button,#n::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
+.nok{display:none;width:100%;min-height:54px;margin-top:10px;border:0;border-radius:14px;background:#1e8a42;color:#fff;font:800 20px Heebo,sans-serif;cursor:pointer}
+#p-num.editing .nok{display:block}
+.hint.err{color:#c8232b;font-weight:700}
+.hint{text-align:center;color:var(--mut);font-size:13px;margin:6px 0 12px}
+.res{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.box{background:var(--card);border-radius:14px;padding:10px}
+.box .k{font-size:13px;color:var(--mut)}
+.box .v{font-size:34px;font-weight:800;line-height:1}
+.sw{display:block;height:54px;border-radius:10px;margin:8px 0 6px;box-shadow:inset 0 0 0 1.5px rgba(0,0,0,.35)}
+.box .nm{font-size:17px;font-weight:700}
+.step{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:8px}
+.step button{min-height:46px;border-radius:10px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink);font:700 24px Heebo,sans-serif;cursor:pointer}
+.rng{text-align:center;font-size:14px;color:var(--mut);margin-top:10px}
+.dot{display:block;height:22px;border-radius:7px;box-shadow:inset 0 0 0 1.5px rgba(0,0,0,.35)}
+.chips{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:5px}
+.chip{display:flex;flex-direction:column;gap:2px;align-items:center;padding:4px 2px;min-height:48px;font:500 13px Heebo,sans-serif;border:1.5px solid transparent;border-radius:9px;background:transparent;color:var(--ink);cursor:pointer}
+.chip .dot{width:100%}
+.chip.on{border-color:var(--sel);background:var(--card)}
+.lb{font-size:14px;font-weight:700;margin:4px 0 6px}
+.ans{background:var(--sel);color:var(--bg);border-radius:14px;padding:12px;margin-top:12px;text-align:center;font-weight:700}
+.ans b{display:block;font-size:40px;line-height:1.05}
+details{border-bottom:1px solid var(--line)}
+summary{display:flex;align-items:center;gap:10px;min-height:52px;cursor:pointer;list-style:none}
+summary::-webkit-details-marker{display:none}
+summary b{font-size:16px}
+.legend{display:flex;gap:3px;margin-top:16px}
+.legend div{flex:1;text-align:center;font-size:11px;color:var(--mut)}
+.legend .dot{height:14px;border-radius:4px}
+.fine{font-size:12px;color:var(--mut);margin-top:10px;text-align:center}
+@media(max-width:380px){#n{font-size:52px}.box .v{font-size:28px}}
+</style>
+</head>
+<body>
+<div class="top"><b>ערכת שטח לסיבים</b><a href="./" id="back">→ חזרה לדיווח</a></div>
+<div class="wrap">
+  <div class="code" id="band" aria-hidden="true"></div>
+  <div class="set" style="margin-top:10px">
+    <div><label for="size">סיבים בכבל</label><select id="size"></select></div>
+    <div><label for="fpt">בכל צינורית</label><select id="fpt"><option>6</option><option>12</option><option>24</option></select></div>
+    <div><label for="std">תקן</label><select id="std"><option value="tia">TIA</option><option value="din">DIN</option></select></div>
+  </div>
+
+  <div class="tabs" role="tablist">
+    <button data-tab="num" role="tab" class="wide"><span dir="ltr">HOT/IBC/<br>UNIGAEA</span></button>
+    <button data-tab="ptn" role="tab">פרטנר</button>
+    <button data-tab="rmn" role="tab">רימון</button>
+    <button data-tab="col" role="tab">צבע</button>
+    <button data-tab="loss" role="tab">ניחות</button>
+  </div>
+
+  <section id="p-num">
+    <div class="sch" id="schT"></div>
+    <div class="big">
+      <button id="plus" aria-label="סיב הבא">+</button>
+      <input id="n" type="text" inputmode="numeric" pattern="[0-9]*" enterkeyhint="done" autocomplete="off" aria-label="מספר סיב">
+      <button id="minus" aria-label="סיב קודם">−</button>
+    </div>
+    <button id="nOk" class="nok" type="button">אישור</button>
+    <div class="hint" id="of"></div>
+    <div class="res">
+      <div class="box"><div class="k">צינורית</div><div class="v" id="tv"></div><span class="sw" id="ts"></span><div class="nm" id="tn"></div><div class="step"><button data-s="t" data-d="1" aria-label="צינורית הבאה">+</button><button data-s="t" data-d="-1" aria-label="צינורית קודמת">−</button></div></div>
+      <div class="box"><div class="k">סיב</div><div class="v" id="fv"></div><span class="sw" id="fs"></span><div class="nm" id="fn"></div><div class="step"><button data-s="f" data-d="1" aria-label="סיב הבא בצינורית">+</button><button data-s="f" data-d="-1" aria-label="סיב קודם בצינורית">−</button></div></div>
+    </div>
+    <div class="rng" id="rng"></div>
+  </section>
+
+  <section id="p-col" hidden>
+    <div class="seg2" id="schSel"><button data-sc="std">HOT/IBC/UNIGAEA</button><button data-sc="ptn">פרטנר</button><button data-sc="rmn">רימון</button></div>
+    <div class="lb">צבע הצינורית</div>
+    <div class="chips" id="rt"></div>
+    <div class="lb" style="margin-top:10px">צבע הסיב</div>
+    <div class="chips" id="rf"></div>
+    <div class="ans" id="rv"></div>
+  </section>
+
+  <section id="p-loss" hidden>
+    <div class="form">
+      <div style="grid-column:1/-1"><label for="mode">ערכי חישוב</label><select id="mode"><option value="typ">טיפוסי (כמו בשטח)</option><option value="max">מקסימום (תכנון מחמיר)</option></select></div>
+      <div><label for="km">מרחק (ק"מ)</label><input id="km" type="number" inputmode="decimal" step="0.1" min="0"></div>
+      <div><label for="wl">אורך גל</label><select id="wl"><option value="1490">1490 ירידה</option><option value="1310">1310 עלייה</option><option value="1550">1550 וידאו</option></select></div>
+      <div><label for="sp1">ספליטר 1</label><select id="sp1"></select></div>
+      <div><label for="sp2">ספליטר 2 (משלים ל-1:64)</label><select id="sp2"></select></div>
+      <div><label for="con">פאנל / ODF</label><input id="con" type="number" inputmode="numeric" min="0"></div>
+      <div><label for="spl">היתוכים</label><input id="spl" type="number" inputmode="numeric" min="0"></div>
+      <div><label for="cls">מחלקת GPON</label><select id="cls"><option value="b">B+ · 28 dB</option><option value="c">C+ · 32 dB</option></select></div>
+      <div><label for="tx">יציאה מ-OLT (dBm)</label><select id="tx"></select></div>
+      <div><label for="mg">מרווח ביטחון</label><select id="mg"><option value="0">ללא</option><option value="3">3 dB</option></select></div>
+    </div>
+    <div class="ans" id="lossOut"></div>
+    <div class="brk" id="brk"></div>
+    <div class="lb" style="margin-top:14px">ערכי מפצלים (PLC)</div>
+    <div class="brk sp" id="spTab"></div>
+    <details class="ref"><summary><b>ערכי ייחוס</b></summary>
+      <div class="brk">
+        <div><span>סיב 1310 / 1490 / 1550</span><b>טיפוסי 0.33/0.22/0.19 · מקס׳ 0.35/0.25/0.22</b></div>
+        <div><span>פאנל / ODF</span><b>טיפוסי 0.3 · מקס׳ 0.5 dB</b></div><div><span>היתוך</span><b>טיפוסי 0.05 · מקס׳ 0.1 dB</b></div>
+        <div><span>רגישות ONT ב-B+ / C+</span><b>−27 / −30 dBm</b></div>
+      </div>
+    </details>
+    <p class="fine">ערכים טיפוסיים לתכנון (סיב G.652D, ספליטר PLC). המדידה בשטח והמפרט של הספק קובעים.</p>
+  </section>
+
+  <div class="legend" id="legend" aria-label="סדר הצבעים"></div>
+  <p class="fine" id="fine0">מ-13 ומעלה הצבעים חוזרים עם פס שחור (על שחור: פס לבן). לוודא מול כרטיס הכבל.</p>
+</div>
+
+<script>
+{
+/* אותו מצב תצוגה (בהיר/כהה) כמו באפליקציה, אם נשמר */
+try{const t=localStorage.getItem('app_theme');if(t==='light'||t==='dark')document.documentElement.dataset.theme=t}catch(e){}
+/* חזרה לאפליקציה: אם הגענו ממנה – חוזרים אחורה (שומר את המקום), אחרת פותחים אותה */
+try{document.getElementById('back').addEventListener('click',e=>{if(history.length>1&&document.referrer&&new URL(document.referrer).origin===location.origin){e.preventDefault();history.back()}})}catch(e){}
+const C={blue:['כחול','#1f5fd1'],orange:['כתום','#f07a12'],green:['ירוק','#1e9e48'],brown:['חום','#8a5a2b'],slate:['אפור','#8c939a'],white:['לבן','#ffffff'],red:['אדום','#d7262e'],black:['שחור','#151515'],yellow:['צהוב','#f4d10a'],violet:['סגול','#7b3fb5'],rose:['ורוד','#f59ac0'],aqua:['טורקיז','#2ec4c9']};
+const STD={tia:['blue','orange','green','brown','slate','white','red','black','yellow','violet','rose','aqua'],din:['red','green','blue','yellow','white','slate','brown','violet','aqua','black','orange','rose']};
+const SIZES=[12,24,48,72,96,144,288];
+const SCH={std:'HOT / IBC / UNIGAEA',ptn:'פרטנר',rmn:'רימון'};
+const NOTE={std:'מ-13 ומעלה הצבעים חוזרים עם פס שחור (על שחור: פס לבן). לוודא מול כרטיס הכבל.',ptn:'פרטנר: עד 144 סיבים כמו הסדר הרגיל. 288 ו-576: צינוריות 1–12 עם פס, 13 סגול, 14 ורוד, 15 טורקיז, 16–24 כחול עד צהוב בלי פס. 24 סיבים בצינורית: 1–12 עם פס, 13–24 בלי פס. 576 = 24 צינוריות × 24 סיבים.',rmn:'רימון: עד 144 סיבים כמו הסדר הרגיל. 288: צינוריות 1–12 בלי פס, 13 כחול עם פס, 14 כתום עם פס, 15 ירוק עם פס, 16–24 כחול עד צהוב בלי פס. אין ברימון צינוריות של 24 סיבים.'};
+let S={std:'tia',size:288,fpt:12,n:1,rt:1,rf:1,tab:'num',sch:'std'};
+try{Object.assign(S,JSON.parse(localStorage.getItem('fiberS2')||'{}'))}catch(e){}
+if(!['num','ptn','rmn','col','loss'].includes(S.tab))S.tab='num';
+if(!SCH[S.sch])S.sch='std';
+const save=()=>{try{localStorage.setItem('fiberS2',JSON.stringify(S))}catch(e){}};
+const $=id=>document.getElementById(id);
+const tubes=()=>Math.ceil(S.size/S.fpt);
+function col(i){
+  const k=STD[S.std][(i-1)%12],st=Math.floor((i-1)/12),[name,hex]=C[k];
+  const sc=k==='black'?'#ffffff':'#151515',sn=k==='black'?'לבן':'שחור';
+  return {name,hex,st,sc,label:st?`${name} + ${st===1?'פס':st+' פסים'} ${sn}`:name};
+}
+function mk(k,st){
+  const [name,hex]=C[k],sc=k==='black'?'#ffffff':'#151515',sn=k==='black'?'לבן':'שחור';
+  return {name,hex,st,sc,label:st?`${name} + ${st===1?'פס':st+' פסים'} ${sn}`:name};
+}
+const TIA=STD.tia;
+const sch=()=>S.tab==='ptn'?'ptn':S.tab==='rmn'?'rmn':S.tab==='num'?'std':S.sch;
+const sizes=()=>sch()==='ptn'?SIZES.concat(576):SIZES;
+const fpts=()=>S.size===576?[24]:sch()==='rmn'?[6,12]:[6,12,24];
+function tubeCol(t){
+  if(sch()==='rmn'){
+    if(S.size<=144||t>24)return mk(TIA[(t-1)%12],Math.floor((t-1)/12));
+    if(t<=12)return mk(TIA[t-1],0);
+    if(t<=15)return mk(['blue','orange','green'][t-13],1);
+    return mk(TIA[t-16],0);
+  }
+  if(sch()!=='ptn')return col(t);
+  if(S.size<=144||t>24)return mk(TIA[(t-1)%12],Math.floor((t-1)/12));
+  if(t<=12)return mk(TIA[t-1],1);
+  if(t<=15)return mk(['violet','rose','aqua'][t-13],0);
+  return mk(TIA[t-16],0);
+}
+function fibCol(f){
+  if(sch()==='rmn')return mk(TIA[(f-1)%12],Math.floor((f-1)/12));
+  if(sch()!=='ptn')return col(f);
+  if(S.fpt===24)return f<=12?mk(TIA[f-1],1):mk(TIA[f-13],0);
+  return mk(TIA[(f-1)%12],Math.floor((f-1)/12));
+}
+function bg(o){
+  if(!o.st)return o.hex;
+  const n=2*o.st+1,w=100/n,g=[];
+  for(let j=0;j<n;j++)g.push(`${j%2?o.sc:o.hex} ${(j*w).toFixed(1)}% ${((j+1)*w).toFixed(1)}%`);
+  return `linear-gradient(90deg,${g.join(',')})`;
+}
+const dot=o=>`<span class="dot" style="background:${bg(o)}"></span>`;
+const chip=(o,on,attr,label)=>{return `<button class="chip ${on?'on':''}" ${attr}="${label}" aria-label="${label} ${o.label}">${dot(o)}${label}</button>`};
+function clamp(){S.n=Math.min(Math.max(1,S.n|0),S.size);S.rt=Math.min(Math.max(1,S.rt),tubes());S.rf=Math.min(Math.max(1,S.rf),S.fpt)}
+function lookup(){
+  const t=Math.ceil(S.n/S.fpt),f=S.n-(t-1)*S.fpt,tc=tubeCol(t),fc=fibCol(f);
+  const a=(t-1)*S.fpt+1,b=Math.min(t*S.fpt,S.size);
+  if(document.activeElement!==$('n'))$('n').value=S.n;
+  $('of').textContent=`מתוך ${S.size} · ${tubes()} צינוריות`;
+  $('tv').textContent=t;$('ts').style.background=bg(tc);$('tn').textContent=tc.label;
+  $('fv').textContent=f;$('fs').style.background=bg(fc);$('fn').textContent=fc.label;
+  $('rng').textContent=`בצינורית הזו: סיבים ${a}–${b}`;
+}
+function render(){
+  if(S.tab==='num')S.sch='std';if(S.tab==='ptn')S.sch='ptn';if(S.tab==='rmn')S.sch='rmn';
+  const Z=sizes();if(!Z.includes(S.size))S.size=Z.find(x=>x>=S.size)||Z[Z.length-1];
+  const F=fpts();if(!F.includes(S.fpt))S.fpt=F.includes(12)?12:F[0];
+  $('size').innerHTML=Z.map(v=>`<option>${v}</option>`).join('');
+  $('fpt').innerHTML=F.map(v=>`<option>${v}</option>`).join('');
+  clamp();save();
+  const P=sch()!=='std';
+  $('size').value=S.size;$('fpt').value=S.fpt;$('std').value=S.std;
+  $('std').parentElement.style.visibility=P?'hidden':'visible';
+  $('schT').innerHTML=`<span>סדר ${SCH[sch()]}</span>`;
+  document.querySelectorAll('[data-sc]').forEach(b=>b.classList.toggle('on',b.dataset.sc===S.sch));
+  $('fine0').textContent=NOTE[sch()];
+  $('band').innerHTML=(P?TIA:STD[S.std]).map(k=>`<i style="background:${C[k][1]}"></i>`).join('');
+  document.querySelectorAll('.tabs button').forEach(b=>{const on=b.dataset.tab===S.tab;b.classList.toggle('on',on);b.setAttribute('aria-selected',on)});
+  ['num','col','loss'].forEach(k=>$('p-'+k).hidden=k!==((S.tab==='ptn'||S.tab==='rmn')?'num':S.tab));
+  if(S.tab==='loss')calcLoss();
+  $('legend').hidden=$('fine0').hidden=S.tab==='loss';document.querySelector('.set').hidden=S.tab==='loss';
+  $('legend').innerHTML=(P?TIA:STD[S.std]).map((k,i)=>`<div>${dot(mk(k,0))}${i+1}</div>`).join('');
+  lookup();
+  if(S.tab==='col'){
+    $('rt').innerHTML=Array.from({length:tubes()},(_,i)=>chip(tubeCol(i+1),S.rt===i+1,'data-t',i+1)).join('');
+    $('rf').innerHTML=Array.from({length:S.fpt},(_,i)=>chip(fibCol(i+1),S.rf===i+1,'data-f',i+1)).join('');
+    const rn=(S.rt-1)*S.fpt+S.rf;
+    $('rv').innerHTML=rn>S.size?'הסיב לא קיים בכבל הזה':`סיב מספר<b>${rn}</b>`;
+  }
+}
+document.querySelector('.tabs').onclick=e=>{const b=e.target.closest('[data-tab]');if(b){S.tab=b.dataset.tab;render()}};
+$('size').onchange=e=>{S.size=+e.target.value;render()};
+$('fpt').onchange=e=>{S.fpt=+e.target.value;render()};
+$('std').onchange=e=>{S.std=e.target.value;render()};
+$('plus').onclick=()=>{S.n=S.n>=S.size?1:S.n+1;render()};
+$('minus').onclick=()=>{S.n=S.n<=1?S.size:S.n-1;render()};
+const nIn=$('n');let nPrev=1;
+function nCommit(){
+  const v=parseInt((nIn.value||'').replace(/[^0-9]/g,''),10);
+  let bumped=0;
+  if(v>S.size){const ns=sizes().find(x=>x>=v);if(ns){S.size=ns;bumped=ns}}
+  if(v>=1&&v<=S.size)S.n=v;else S.n=nPrev;
+  $('p-num').classList.remove('editing');nIn.blur();render();nIn.value=S.n;
+  if(bumped){$('of').textContent=`הכבל עודכן ל-${bumped} סיבים`;$('of').classList.add('err')}
+}
+nIn.addEventListener('input',()=>{
+  const v=parseInt((nIn.value||'').replace(/[^0-9]/g,''),10);
+  $('of').classList.toggle('err',v>S.size);
+  if(v>S.size){const Z=sizes(),ns=Z.find(x=>x>=v);$('of').textContent=ns?`הכבל מוגדר ל-${S.size}. לחץ אישור והוא יעודכן ל-${ns}`:`אין סיב כזה. המקסימום ${Z[Z.length-1]}`;return}
+  if(v>=1){S.n=v;save();lookup()}
+});
+nIn.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();nCommit()}});
+nIn.addEventListener('focus',()=>{nPrev=S.n;$('p-num').classList.add('editing');try{nIn.select()}catch(e){}});
+nIn.addEventListener('blur',()=>setTimeout(()=>{if(document.activeElement!==nIn){$('p-num').classList.remove('editing');$('of').classList.remove('err');if(parseInt(nIn.value,10)>S.size){nCommit();return}if(!nIn.value)nIn.value=S.n;render()}},200));
+$('nOk').addEventListener('pointerdown',e=>e.preventDefault());
+$('nOk').addEventListener('click',nCommit);
+const SPL=[[1,'ללא',0],[2,'1:2',4.0],[4,'1:4',7.3],[8,'1:8',10.5],[16,'1:16',13.7],[32,'1:32',17.1]];
+const VMAX={att:{1310:0.35,1490:0.25,1550:0.22},con:0.5,spl:0.1},VTYP={att:{1310:0.33,1490:0.22,1550:0.19},con:0.3,spl:0.05};
+const TYP={2:3.6,4:7.0,8:10.2,16:13.3,32:16.5,64:20.0};
+const CLS={b:{name:'B+',bud:28,tx:3,sens:-27},c:{name:'C+',bud:32,tx:3,sens:-30}};
+S.L=Object.assign({km:5,wl:1490,sp1:8,sp2:8,con:0,spl:6,cls:'b',mg:0,tx:3,mode:'typ'},S.L||{});
+if(!S.L.v2){S.L.con=0;S.L.v2=1}
+if(!SPL.some(x=>x[0]==S.L.sp1)||!SPL.some(x=>x[0]==S.L.sp2)||S.L.sp1*S.L.sp2>64){S.L.sp1=8;S.L.sp2=8}
+$('tx').innerHTML=Array.from({length:13},(_,i)=>2+i*0.5).map(v=>`<option value="${v}">+${v.toFixed(1)}</option>`).join('');
+const spOpts=SPL.map(s=>`<option value="${s[0]}">${s[1]}</option>`).join('');
+$('spTab').innerHTML='<div><span><b>מפצל</b></span><span>טיפוסי</span><b>מקסימום</b></div>'+SPL.slice(1).map(s=>`<div><span><b>${s[1]}</b></span><span dir="ltr">${TYP[s[0]].toFixed(1)} dB</span><b dir="ltr">${s[2].toFixed(1)} dB</b></div>`).join('');
+$('sp1').innerHTML=spOpts;$('sp2').innerHTML=spOpts;
+const LK=['km','wl','sp1','sp2','con','spl','cls','mg','tx','mode'];
+LK.forEach(k=>{$(k).value=S.L[k];$(k).addEventListener('input',e=>{S.L[k]=(k==='cls'||k==='mode')?e.target.value:(parseFloat(e.target.value)||0);save();calcLoss()})});
+['sp1','sp2'].forEach(k=>$(k).addEventListener('input',e=>{
+  const o=k==='sp1'?'sp2':'sp1',v=+e.target.value||1,c=64/v;
+  if(Number.isInteger(c)&&SPL.some(x=>x[0]===c)){S.L[o]=c;$(o).value=c;save();calcLoss()}
+}));
+const f1=x=>(Math.sign(x)*Math.round(Math.abs(x)*10+1e-9)/10).toFixed(1);
+function calcLoss(){
+  const L=S.L,V=L.mode==='max'?VMAX:VTYP,a=V.att[L.wl]||0.25,c=CLS[L.cls]||CLS.b;
+  const s1=SPL.find(s=>s[0]==L.sp1)||SPL[0],s2=SPL.find(s=>s[0]==L.sp2)||SPL[0];
+  const fib=Math.max(0,L.km)*a,spv=x=>x[0]===1?0:(L.mode==='max'?x[2]:TYP[x[0]]),sp=spv(s1)+spv(s2),con=Math.max(0,L.con)*V.con,spl=Math.max(0,L.spl)*V.spl,mg=+L.mg||0;
+  const tot=fib+sp+con+spl+mg,left=c.bud-tot,tx=Math.min(8,Math.max(2,+L.tx||3)),rx=tx-tot,ratio=s1[0]*s2[0];
+  const fixed=sp+con+spl+mg,maxKm=Math.max(0,(c.bud-fixed)/a);
+  const ok=left>=0&&rx>=c.sens;
+  $('lossOut').className='ans '+(ok?'ok':'bad');
+  $('lossOut').innerHTML=`<div class="two"><div>ניחות כולל<b dir="ltr">${f1(tot)}<i>dB</i></b></div><div>${L.wl==1310?'קליטה ב-OLT':'הספק ב-ONT'}<b dir="ltr">${f1(rx)}<i>dBm</i></b></div></div><small>${left>=0?`בתוך תקציב ${c.name}, נשאר ${f1(left)} dB`:`חריגה של ${f1(-left)} dB מתקציב ${c.name}`}</small><small>${rx<c.sens?`מתחת לרגישות ONT (${c.sens} dBm)`:`יציאה +${tx.toFixed(1)} dBm פחות ${f1(tot)} dB`}</small>`;
+  $('brk').innerHTML=[
+    [`סיב ${f1(L.km)} ק"מ × ${a}`,fib],[`ספליטרים (יחס 1:${ratio})`,sp],[`${L.con|0} פאנל / ODF × ${V.con}`,con],[`${L.spl|0} היתוכים × ${V.spl}`,spl]
+  ].concat(mg?[['מרווח ביטחון',mg]]:[]).map(r=>`<div><span>${r[0]}</span><b dir="ltr">${f1(r[1])} dB</b></div>`).join('')
+  +`<div><span>יציאה מ-OLT</span><b dir="ltr">+${tx.toFixed(1)} dBm</b></div>`+`<div><span>מרחק מקסימלי במבנה הזה</span><b>${maxKm>20?'20 ק"מ (גבול GPON)':f1(maxKm)+' ק"מ'}</b></div>`
+  +(L.km>20?`<div><span>שים לב</span><b>GPON מוגבל ל-20 ק"מ</b></div>`:'')
+  +(ratio>64?`<div><span>שים לב</span><b>פיצול מעל 1:64, לבדוק תמיכה ב-OLT</b></div>`:'');
+}
+document.querySelector('.res').onclick=e=>{
+  const b=e.target.closest('[data-s]');if(!b)return;
+  const d=+b.dataset.d,T=tubes();let t=Math.ceil(S.n/S.fpt),f=S.n-(t-1)*S.fpt;
+  if(b.dataset.s==='t'){t=((t-1+d+T)%T)+1}else{const last=Math.min(S.fpt,S.size-(t-1)*S.fpt);f=((f-1+d+last)%last)+1}
+  S.n=Math.min((t-1)*S.fpt+f,S.size);render();
+};
+$('rt').onclick=e=>{const b=e.target.closest('[data-t]');if(b){S.rt=+b.dataset.t;render()}};
+$('rf').onclick=e=>{const b=e.target.closest('[data-f]');if(b){S.rf=+b.dataset.f;render()}};
+$('rv').onclick=()=>{const rn=(S.rt-1)*S.fpt+S.rf;if(rn<=S.size){S.n=rn;S.tab=S.sch==='ptn'?'ptn':S.sch==='rmn'?'rmn':'num';render()}};
+$('schSel').onclick=e=>{const b=e.target.closest('[data-sc]');if(b){S.sch=b.dataset.sc;render()}};
+render();
+}
+</script>
+</body>
+</html>
