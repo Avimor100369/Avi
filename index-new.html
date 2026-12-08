@@ -1201,7 +1201,7 @@ input[type=date]::-webkit-datetime-edit { direction: ltr; unicode-bidi: isolate;
 <script>
 /* ---- תאריכים: תמיד משמאל לימין (26/11/2026 09:47), גם בתוך טקסט בעברית ---- */
 /* מספר גרסה – מתעדכן בכל העלאה. מוצג בתחתית דף הבית ונשלח עם כל דיווח (כדי לדעת איזו גרסה שלחה אותו) */
-const APP_VER = '2026.12.05-1';
+const APP_VER = '2026.12.08-1';
 function fdt(v) { const d = v instanceof Date ? v : new Date(v); if (isNaN(d)) return String(v == null ? '' : v); const q = n => String(n).padStart(2, '0'); return q(d.getDate()) + '/' + q(d.getMonth() + 1) + '/' + d.getFullYear() + ' ' + q(d.getHours()) + ':' + q(d.getMinutes()); }
 function lrm(t) { return '\u200E' + t + '\u200E'; }
 /* מזהה דיווח חדש: מספר + שנה (למשל 48271-26; בשנת 2027 יסתיים ב-27-). דיווחים קיימים שומרים את המזהה שלהם. */
@@ -1790,33 +1790,87 @@ function need(fs, o, out, pre = '') {
 }
 
 function shrink(file, cb) {
-  // הקטנת תמונה לשמירה. קודם דרך כתובת זמנית (חוסכת זיכרון בתמונות ענק), ואם נכשל – דרך קריאת הקובץ. כל כישלון מוצג למשתמש.
-  const fail = why => { try { toast('לא ניתן להוסיף את התמונה (' + why + '). נסה שוב או צלם במקום לבחור מהגלריה'); } catch (e) {} };
-  const draw2 = im => {
+  // הקטנת תמונה לשמירה. באנדרואיד ציור תמונה גדולה מהגלריה נכשל לפעמים בשקט ויוצא ריבוע שחור,
+  // לכן: מנסים כמה דרכים לפי הסדר, ובודקים אחרי כל ציור שבאמת צויר משהו. כל כישלון מוצג למשתמש.
+  let done = false;
+  const fail = why => { if (done) return; done = true; try { toast('לא ניתן להוסיף את התמונה (' + why + '). נסה שוב או צלם במקום לבחור מהגלריה'); } catch (e) {} };
+  // בדיקה שהקנבס לא ריק: קנבס שלא צויר עליו שקוף לגמרי (אלפא 0), ואז הופך ל-JPEG שחור
+  const drawn = c => {
     try {
-      const k = Math.min(1, 1000 / Math.max(im.naturalWidth || im.width, im.naturalHeight || im.height));
+      const t = document.createElement('canvas'); t.width = 24; t.height = 24;
+      const x = t.getContext('2d'); x.drawImage(c, 0, 0, 24, 24);
+      const d = x.getImageData(0, 0, 24, 24).data;
+      for (let j = 3; j < d.length; j += 4) if (d[j] > 0) return true;
+      return false;
+    } catch (e) { return true; }
+  };
+  const draw2 = (im, w, h) => {
+    try {
+      const W0 = w || im.naturalWidth || im.width, H0 = h || im.naturalHeight || im.height;
+      if (!W0 || !H0) return false;
+      const k = Math.min(1, 1000 / Math.max(W0, H0));
       const c = document.createElement('canvas');
-      c.width = Math.max(1, Math.round((im.naturalWidth || im.width) * k));
-      c.height = Math.max(1, Math.round((im.naturalHeight || im.height) * k));
-      c.getContext('2d').drawImage(im, 0, 0, c.width, c.height);
+      c.width = Math.max(1, Math.round(W0 * k));
+      c.height = Math.max(1, Math.round(H0 * k));
+      const x = c.getContext('2d');
+      x.fillStyle = '#fff';
+      x.drawImage(im, 0, 0, c.width, c.height);
+      if (!drawn(c)) return false;
       const out = c.toDataURL('image/jpeg', 0.72);
-      if (!out || out.length < 200) { fail('התמונה גדולה מדי'); return false; }
-      cb(out); return true;
-    } catch (e) { fail('שגיאה בעיבוד'); return false; }
+      if (!out || out.length < 200) return false;
+      done = true; cb(out); return true;
+    } catch (e) { return false; }
   };
-  const viaReader = () => {
+  const loadImg = src => new Promise(res => {
+    const im = new Image();
+    im.onload = async () => { try { if (im.decode) await im.decode(); } catch (e) {} res(im); };
+    im.onerror = () => res(null);
+    im.src = src;
+  });
+  const viaBitmap = async () => {
+    // דרך 1: פענוח מוקטן ישירות מהקובץ – הכי חסכוני בזיכרון באנדרואיד
+    if (typeof createImageBitmap !== 'function') return false;
+    try {
+      let bm = await createImageBitmap(file, { imageOrientation: 'from-image' });
+      const k = Math.min(1, 1000 / Math.max(bm.width, bm.height));
+      if (k < 1) {
+        try {
+          const small = await createImageBitmap(file, { imageOrientation: 'from-image', resizeWidth: Math.round(bm.width * k), resizeHeight: Math.round(bm.height * k), resizeQuality: 'high' });
+          try { bm.close(); } catch (e) {} bm = small;
+        } catch (e) {}
+      }
+      const ok = draw2(bm, bm.width, bm.height);
+      try { bm.close(); } catch (e) {}
+      return ok;
+    } catch (e) { return false; }
+  };
+  const viaUrl = async () => {
+    // דרך 2: כתובת זמנית
+    let u; try { u = URL.createObjectURL(file); } catch (e) { return false; }
+    const im = await loadImg(u);
+    const ok = im ? draw2(im) : false;
+    try { URL.revokeObjectURL(u); } catch (e) {}
+    return ok;
+  };
+  const viaReader = () => new Promise(res => {
+    // דרך 3: קריאת הקובץ כולו
     const r = new FileReader();
-    r.onerror = () => fail('הקובץ לא נקרא');
-    r.onload = () => { const im = new Image(); im.onload = () => draw2(im); im.onerror = () => fail('סוג קובץ לא נתמך'); im.src = r.result; };
-    try { r.readAsDataURL(file); } catch (e) { fail('הקובץ לא נקרא'); }
-  };
+    r.onerror = () => res(false);
+    r.onload = async () => { const im = await loadImg(r.result); res(im ? draw2(im) : false); };
+    try { r.readAsDataURL(file); } catch (e) { res(false); }
+  });
   if (!file) { fail('לא נבחר קובץ'); return; }
-  try {
-    const u = URL.createObjectURL(file), im = new Image();
-    im.onload = () => { const ok = draw2(im); try { URL.revokeObjectURL(u); } catch (e) {} if (!ok) return; };
-    im.onerror = () => { try { URL.revokeObjectURL(u); } catch (e) {} viaReader(); };
-    im.src = u;
-  } catch (e) { viaReader(); }
+  (async () => {
+    try {
+      if (await viaBitmap()) return;
+      if (await viaUrl()) return;
+      // ניסיון חוזר אחרי רגע – לפעמים התמונה עוד יורדת מהענן של Google Photos
+      await new Promise(r => setTimeout(r, 600));
+      if (await viaUrl()) return;
+      if (await viaReader()) return;
+      fail(file.size ? 'התמונה לא נטענה' : 'התמונה עדיין לא ירדה מהענן');
+    } catch (e) { fail('שגיאה בעיבוד'); }
+  })();
 }
 
 const isEmptyFld = (x, o) => {
