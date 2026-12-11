@@ -3793,5 +3793,110 @@ if (/index-new\.html/.test(location.pathname)) window.addEventListener('load', (
   document.body.appendChild(t);
 });
 </script>
+<script>
+/* ===== האפליקציה הישנה הושבתה (11.12.2026) =====
+   אי אפשר לדווח כאן יותר. המסך מאפשר רק: כניסה (אם צריך) ושליחת עבודות שמורות שעוד לא נשלחו,
+   ואחרי שהכול נשלח – מעבר לאפליקציה החדשה. שום דבר אחר בקובץ לא שונה. */
+(() => {
+  const NEW_URL = 'https://field-reports.github.io/app/';
+  const st = document.createElement('style');
+  st.textContent =
+    '#old-block{position:fixed;inset:0;z-index:2147483000;display:flex;align-items:center;justify-content:center;padding:22px;' +
+    'background:radial-gradient(circle at 20% 10%,#2563eb 0,transparent 55%),radial-gradient(circle at 90% 90%,#0ea5e9 0,transparent 50%),#0b1d3a;' +
+    'font-family:Heebo,Arial,sans-serif;color:#fff;direction:rtl;text-align:center;overflow:auto}' +
+    '#old-block .ob-card{width:100%;max-width:400px;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.18);border-radius:28px;' +
+    'padding:30px 22px 24px;backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);box-shadow:0 20px 60px rgba(0,0,0,.35)}' +
+    '#old-block .ob-ico{width:76px;height:76px;margin:0 auto 14px;border-radius:24px;display:flex;align-items:center;justify-content:center;font-size:40px;' +
+    'background:linear-gradient(135deg,#f59e0b,#ef4444);box-shadow:0 10px 30px rgba(239,68,68,.45)}' +
+    '#old-block .ob-ico.ok{background:linear-gradient(135deg,#22c55e,#0ea5e9);box-shadow:0 10px 30px rgba(34,197,94,.45)}' +
+    '#old-block h1{margin:0 0 8px;font-size:24px;font-weight:800;line-height:1.25}' +
+    '#old-block p{margin:0 0 14px;font-size:16px;line-height:1.5;color:rgba(255,255,255,.88)}' +
+    '#old-block .ob-cnt{display:inline-block;margin:2px 0 16px;padding:8px 16px;border-radius:999px;background:rgba(245,158,11,.18);border:1px solid rgba(245,158,11,.5);font-weight:700;font-size:16px}' +
+    '#old-block button,#old-block a.ob-btn{display:block;width:100%;box-sizing:border-box;border:0;border-radius:18px;padding:17px 14px;font:800 18px Heebo,Arial,sans-serif;' +
+    'cursor:pointer;text-decoration:none;color:#0b1d3a;background:linear-gradient(135deg,#fde047,#facc15);box-shadow:0 8px 24px rgba(250,204,21,.35)}' +
+    '#old-block a.ob-btn.go{color:#fff;background:linear-gradient(135deg,#22c55e,#16a34a);box-shadow:0 8px 24px rgba(34,197,94,.4)}' +
+    '#old-block button:disabled{opacity:.6}' +
+    '#old-block .ob-note{margin-top:14px;font-size:13px;color:rgba(255,255,255,.7)}' +
+    '#old-block .ob-ru{margin-top:16px;padding-top:12px;border-top:1px solid rgba(255,255,255,.15);font-size:13px;color:rgba(255,255,255,.65);direction:ltr}';
+  document.head.appendChild(st);
+
+  const box = document.createElement('div');
+  box.id = 'old-block';
+  box.setAttribute('role', 'dialog');
+  box.setAttribute('aria-modal', 'true');
+  box.innerHTML = '<div class="ob-card" id="ob-card"><p>טוען…</p></div>';
+  const mount = () => { if (!document.getElementById('old-block')) document.body.appendChild(box); };
+  if (document.body) mount(); else document.addEventListener('DOMContentLoaded', mount);
+
+  let busy = false, lastHtml = '', pendCount = null;
+
+  const readPending = async () => {
+    try {
+      const works = await idb('get', 'saved_works');
+      const list = Array.isArray(works) ? works : (typeof savedWorks !== 'undefined' ? savedWorks : []);
+      return list.filter(w => w && w.sent === false && w.data).length;
+    } catch (e) {
+      try { return savedWorks.filter(w => w && w.sent === false && w.data).length; } catch (_) { return 0; }
+    }
+  };
+  const hasSess = () => { try { return !!getSess(); } catch (e) { return false; } };
+
+  const paint = html => {
+    if (html === lastHtml) return;
+    lastHtml = html;
+    document.getElementById('ob-card').innerHTML = html;
+    const s = document.getElementById('ob-send');
+    if (s) s.onclick = sendNow;
+    const l = document.getElementById('ob-login');
+    if (l) l.onclick = () => { try { showLogin(); } catch (e) {} tick(); };
+  };
+
+  async function sendNow() {
+    if (busy) return;
+    busy = true; tick();
+    try { await sendPendingWorks(true); } catch (e) {}
+    busy = false;
+    await tick();
+  }
+
+  async function tick() {
+    mount();
+    pendCount = await readPending();
+    const loginOpen = !!document.getElementById('fa-login');
+    // צריך להתחבר רק כדי לשלוח עבודות שמורות – אז מסך הכניסה מוצג מעל, ורק הוא
+    if (pendCount > 0 && !hasSess() && loginOpen) { box.style.display = 'none'; return; }
+    box.style.display = 'flex';
+
+    if (pendCount > 0) {
+      const off = navigator.onLine === false;
+      paint(
+        '<div class="ob-ico">📤</div>' +
+        '<h1>האפליקציה הזו הפסיקה לפעול</h1>' +
+        '<p>לפני המעבר לאפליקציה החדשה צריך לשלוח את העבודות השמורות שעוד לא נשלחו.</p>' +
+        '<div class="ob-cnt">' + (pendCount === 1 ? 'עבודה אחת לא נשלחה' : pendCount + ' עבודות לא נשלחו') + '</div>' +
+        (hasSess()
+          ? '<button id="ob-send"' + (busy ? ' disabled' : '') + '>' + (busy ? 'שולח… נא להמתין' : 'שלח עכשיו') + '</button>'
+          : '<button id="ob-login">כניסה כדי לשלוח</button>') +
+        '<div class="ob-note">' + (off ? '⚠️ אין קליטה כרגע. השליחה תצא לבד כשתחזור הקליטה.' : 'לא לסגור את האפליקציה עד שהשליחה מסתיימת.') + '</div>' +
+        '<div class="ob-ru">Это приложение закрыто. Сначала отправьте сохранённые работы, затем перейдите в новое приложение.</div>'
+      );
+      return;
+    }
+
+    paint(
+      '<div class="ob-ico ok">✓</div>' +
+      '<h1>עוברים לאפליקציה החדשה</h1>' +
+      '<p>האפליקציה הזו הפסיקה לפעול ואי אפשר לדווח בה יותר. כל הדיווחים ממשיכים באפליקציה החדשה.</p>' +
+      '<a class="ob-btn go" href="' + NEW_URL + '">מעבר לאפליקציה החדשה</a>' +
+      '<div class="ob-note">נכנסים עם אותו שם משתמש וסיסמה, ומוסיפים את האפליקציה החדשה למסך הבית.</div>' +
+      '<div class="ob-ru">Это приложение закрыто. Нажмите зелёную кнопку, чтобы перейти в новое приложение.</div>'
+    );
+  }
+
+  window.addEventListener('load', () => setTimeout(tick, 300));
+  setInterval(tick, 2000);
+  tick();
+})();
+</script>
 </body>
 </html>
